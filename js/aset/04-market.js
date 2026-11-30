@@ -16,18 +16,31 @@ const seeListing=m=>canAll()||(!myBranches().includes(m.branch)&&(!forStore(m)||
 const stamp=()=>new Date().toLocaleString('id-ID');
 const WN={background:'#22120a',color:'#fcf6f0',confirmButtonColor:'#f4a23a'};
 const mbadge=s=>{const[c,l]={Open:['emerald','Dijual'],Sold:['blue','Terjual'],Cancelled:['slate','Dibatalkan']}[s]||['slate',s];return `<span class="px-2.5 py-1 text-[10px] uppercase font-bold rounded border bg-${c}-500/10 text-${c}-400 border-${c}-500/20">${l}</span>`};
-function mktCards(){const el=$('amMktGrid');if(!el)return;const all=canAll(),mb=myBranches(),qq=(AM.mq||'').toLowerCase();
+function mktCards(){const el=$('amMktGrid');if(!el)return;const qq=(AM.mq||'').toLowerCase();
  const L=AM.market.filter(m=>m.status==='Open'&&seeListing(m)&&(!qq||(m.name+' '+m.branch+' '+(m.category||'')+' '+toLabel(m)).toLowerCase().includes(qq))).sort((a,b)=>(b.ts||0)-(a.ts||0));
- el.innerHTML=L.length?L.map(m=>{const a=find(m.assetId),bk=a?perUnit(a):null,age=a?Math.max(0,Math.floor((Date.now()-new Date(a.date))/2629800000)):null;
-  return `<div class="glass-panel p-5 flex flex-col"><div class="flex justify-between items-start gap-2"><h3 class="font-bold text-white text-sm">${esc(m.name)}</h3><span class="px-2 py-1 text-[10px] font-bold rounded border bg-emerald-500/10 text-emerald-400 border-emerald-500/20 whitespace-nowrap">${m.left} unit</span></div>
+ /* satu pengiriman "Jual Aset" (tanda batch sama) -> SATU kartu berisi semua asetnya; listing tunggal tetap satu kartu */
+ const G=[],ix={};L.forEach(m=>{if(m.batch){if(ix[m.batch]===undefined){ix[m.batch]=G.length;G.push([])}G[ix[m.batch]].push(m)}else G.push([m])});
+ const khusus=m=>forStore(m)?`<p class="mt-2"><span class="px-2 py-0.5 rounded border bg-amber-500/10 text-amber-400 border-amber-500/20 font-bold text-[10px] uppercase"><i class="fa-solid fa-bullseye mr-1"></i>Khusus ${esc(forStore(m))}</span></p>`:'';
+ const bkTxt=m=>{const a=find(m.assetId);if(!a)return '';const age=Math.max(0,Math.floor((Date.now()-new Date(a.date))/2629800000));return `Nilai buku ± ${rp(perUnit(a))} / unit · umur ${age} bln`};
+ const single=m=>`<div class="glass-panel p-5 flex flex-col"><div class="flex justify-between items-start gap-2"><h3 class="font-bold text-white text-sm">${esc(m.name)}</h3><span class="px-2 py-1 text-[10px] font-bold rounded border bg-emerald-500/10 text-emerald-400 border-emerald-500/20 whitespace-nowrap">${m.left} unit</span></div>
   <p class="text-xs text-dobah-200/70 mt-1">${esc(m.category)||'—'}</p>
   <p class="text-xs text-dobah-200/80 mt-2"><i class="fa-solid fa-store mr-1"></i>${esc(m.branch)}</p>
-  ${forStore(m)?`<p class="mt-2"><span class="px-2 py-0.5 rounded border bg-amber-500/10 text-amber-400 border-amber-500/20 font-bold text-[10px] uppercase"><i class="fa-solid fa-bullseye mr-1"></i>Khusus ${esc(forStore(m))}</span></p>`:''}
+  ${khusus(m)}
   <p class="font-mono font-black text-xl text-white mt-3">${rp(m.price)}<span class="text-[11px] font-semibold text-dobah-200/60"> / unit</span></p>
-  ${bk!=null?`<p class="text-[11px] text-dobah-200/60 mt-1">Nilai buku ± ${rp(bk)} / unit · umur ${age} bln</p>`:''}
+  ${bkTxt(m)?`<p class="text-[11px] text-dobah-200/60 mt-1">${bkTxt(m)}</p>`:''}
   ${m.note?`<p class="text-xs text-dobah-200/70 mt-2 italic">“${esc(m.note)}”</p>`:''}
   <p class="text-[10px] text-dobah-200/50 mt-2">Oleh ${esc(m.createdBy)} · ${esc(m.createdAt)}</p>
-  <div class="mt-auto pt-4"><button onclick="AM.buy('${m.id}')" class="modern-button bg-dobah-400 text-cocoa-950 text-xs font-bold px-4 py-2"><i class="fa-solid fa-cart-shopping mr-1"></i>Beli</button></div></div>`}).join('')
+  <div class="mt-auto pt-4"><button onclick="AM.buy('${m.id}')" class="modern-button bg-dobah-400 text-cocoa-950 text-xs font-bold px-4 py-2"><i class="fa-solid fa-cart-shopping mr-1"></i>Beli</button></div></div>`;
+ const pack=g=>{const m0=g[0],units=g.reduce((n,m)=>n+m.left,0),total=g.reduce((n,m)=>n+m.left*m.price,0);
+  return `<div class="glass-panel p-5 flex flex-col"><div class="flex justify-between items-start gap-2"><h3 class="font-bold text-white text-sm"><i class="fa-solid fa-boxes-stacked text-dobah-400 mr-1.5"></i>Paket ${g.length} aset</h3><span class="px-2 py-1 text-[10px] font-bold rounded border bg-emerald-500/10 text-emerald-400 border-emerald-500/20 whitespace-nowrap">${units} unit</span></div>
+  <p class="text-xs text-dobah-200/80 mt-2"><i class="fa-solid fa-store mr-1"></i>${esc(m0.branch)}</p>
+  ${khusus(m0)}
+  <div class="mt-3 divide-y divide-white/5 border-y border-white/5">${g.map(m=>`<div class="py-2.5 flex items-start justify-between gap-3"><div class="min-w-0"><p class="text-sm font-bold text-white">${esc(m.name)}</p><p class="text-[11px] text-dobah-200/60">${esc(m.category)||'—'} · ${m.left} unit${bkTxt(m)?' · '+bkTxt(m):''}</p></div><div class="text-right whitespace-nowrap"><p class="font-mono font-bold text-white text-sm">${rp(m.price)}<span class="text-[10px] font-semibold text-dobah-200/60"> / unit</span></p><button onclick="AM.buy('${m.id}')" class="mt-1 text-[11px] font-bold text-dobah-300 underline">Beli satuan</button></div></div>`).join('')}</div>
+  <p class="font-mono font-black text-xl text-white mt-3">${rp(total)}<span class="text-[11px] font-semibold text-dobah-200/60"> total paket</span></p>
+  ${m0.note?`<p class="text-xs text-dobah-200/70 mt-2 italic">“${esc(m0.note)}”</p>`:''}
+  <p class="text-[10px] text-dobah-200/50 mt-2">Oleh ${esc(m0.createdBy)} · ${esc(m0.createdAt)}</p>
+  <div class="mt-auto pt-4"><button onclick="AM.buyAll('${esc(m0.batch)}')" class="modern-button bg-dobah-400 text-cocoa-950 text-xs font-bold px-4 py-2"><i class="fa-solid fa-cart-shopping mr-1"></i>Beli Semua</button></div></div>`};
+ el.innerHTML=G.length?G.map(g=>g.length>1?pack(g):single(g[0])).join('')
  :'<div class="glass-panel p-10 text-center text-dobah-200/50 italic md:col-span-2 xl:col-span-3">Belum ada aset yang dijual toko lain.</div>'}
 function mkt(){const all=canAll(),mb=myBranches(),t=AM.mktTab||'browse';
  const browse=AM.market.filter(m=>m.status==='Open'&&seeListing(m)),mineL=AM.market.filter(mOwn).sort((a,b)=>(b.ts||0)-(a.ts||0)),
@@ -103,6 +116,17 @@ AM.sell=async function(pre){if(!isGA())return deny();const E=mine().filter(a=>a.
   hist(a,`Dilisting dijual ${x.n} unit @ ${rp(x.p)} — ${v.to?'khusus '+v.to:'terbuka untuk semua toko'}${batch?` (paket ${N} aset, ${batch})`:''} (Pasar Antar Toko)`)});
  AM.mktTab='mine';await save();switchTab('amkt');
  if(N>1)Swal.fire({toast:true,position:'top-end',icon:'success',title:`${N} aset berhasil dilisting`,showConfirmButton:false,timer:2600,background:'#22120a',color:'#fcf6f0'})};
+/* inti pembelian satu listing: dipakai 'Beli' (satuan) dan 'Beli Semua' (paket). false = stok sudah berubah */
+function execBuy(m,branch,n,note,tid){const A=find(m.assetId),me=(user()||{}).name||'-',total=n*m.price;
+ if(!A||A.status!=='Good'||n>Math.min(m.left,q(A)-onLoan(A)))return false;
+ let tgt;
+ if(n===q(A)){A.branch=branch;A.division='';tgt=A;hist(A,`Dibeli ${n} unit dari ${m.branch} oleh ${branch} @ ${rp(m.price)} (${tid})`)}
+ else{let id2,x=2;do{id2=`${A.id}-T${x++}`}while(find(id2));
+  tgt={...A,id:id2,qty:n,branch:branch,division:'',assigned:null,history:[],src:'trade|'+tid};A.qty=q(A)-n;
+  hist(A,`${n} unit dijual ke ${branch} @ ${rp(m.price)} (${tid})`);hist(tgt,`Dibeli ${n} unit dari ${m.branch} (aset ${A.id}) @ ${rp(m.price)} (${tid})`);AM.assets.push(tgt)}
+ m.left-=n;if(m.left<=0){m.left=0;m.status='Sold'}
+ AM.trades.push({id:tid,listingId:m.id,assetId:A.id,newAssetId:tgt.id,name:m.name,category:m.category,from:m.branch,to:branch,qty:n,price:m.price,total,date:today(),ts:Date.now(),seller:m.createdBy,buyer:me,note:note||''});
+ return true}
 AM.buy=async function(id){if(!isGA())return deny();const m=AM.market.find(x=>x.id===id);if(!m||m.status!=='Open')return Swal.fire({title:'Listing tidak tersedia',text:'Aset ini sudah terjual atau dibatalkan.',icon:'info',...WN});
  const fixed=forStore(m),opts=fixed?[fixed]:(canAll()?allStores():myBranches()).filter(b=>b!==m.branch);
  if(!opts.length)return Swal.fire({title:'Tidak bisa membeli',text:'Akun Anda tidak terhubung ke cabang lain selain cabang penjual.',icon:'warning',...WN});
@@ -112,16 +136,25 @@ AM.buy=async function(id){if(!isGA())return deny();const m=AM.market.find(x=>x.i
  const r=await ask(`Beli “${m.name}”`,[{k:'branch',l:fixed?'Masuk ke cabang (sesuai penawaran penjual)':'Masuk ke cabang',opts:opts.map(b=>[b,b])},{k:'qty',l:`Jumlah unit (maks ${mx}) — ${rp(m.price)} / unit`,t:'number',v:1},{k:'note',l:'Catatan pembeli (opsional)'}],'Lanjut',{check:o=>{const n=parseInt(o.qty);return n>=1&&n<=mx?'':`Jumlah harus antara 1 dan ${mx}`}});
  if(!r)return;const n=parseInt(r.qty),total=n*m.price;
  if(!(await confirmBox(`Beli ${n} unit seharga ${rp(total)}?`,`Aset berpindah dari ${m.branch} ke ${r.branch}. Pembayaran antar cabang diselesaikan di luar sistem.`)))return;
- const A=find(m.assetId),me=(user()||{}).name||'-';
- if(!A||A.status!=='Good'||n>Math.min(m.left,q(A)-onLoan(A)))return Swal.fire({title:'Stok berubah',text:'Jumlah tersedia sudah berubah. Coba lagi.',icon:'warning',...WN});
- const tid='TRD-'+Date.now().toString(36).toUpperCase();let tgt;
- if(n===q(A)){A.branch=r.branch;A.division='';tgt=A;hist(A,`Dibeli ${n} unit dari ${m.branch} oleh ${r.branch} @ ${rp(m.price)} (${tid})`)}
- else{let id2,x=2;do{id2=`${A.id}-T${x++}`}while(find(id2));
-  tgt={...A,id:id2,qty:n,branch:r.branch,division:'',assigned:null,history:[],src:'trade|'+tid};A.qty=q(A)-n;
-  hist(A,`${n} unit dijual ke ${r.branch} @ ${rp(m.price)} (${tid})`);hist(tgt,`Dibeli ${n} unit dari ${m.branch} (aset ${A.id}) @ ${rp(m.price)} (${tid})`);AM.assets.push(tgt)}
- m.left-=n;if(m.left<=0){m.left=0;m.status='Sold'}
- AM.trades.push({id:tid,listingId:m.id,assetId:A.id,newAssetId:tgt.id,name:m.name,category:m.category,from:m.branch,to:r.branch,qty:n,price:m.price,total,date:today(),ts:Date.now(),seller:m.createdBy,buyer:me,note:r.note||''});
+ const tid='TRD-'+Date.now().toString(36).toUpperCase();
+ if(!execBuy(m,r.branch,n,r.note,tid))return Swal.fire({title:'Stok berubah',text:'Jumlah tersedia sudah berubah. Coba lagi.',icon:'warning',...WN});
  AM.mktTab='hist';await save();switchTab('amkt');Swal.fire({title:'Pembelian berhasil',text:`${n} unit “${m.name}” kini terdaftar di ${r.branch}.`,icon:'success',...WN})};
+/* beli SEMUA aset dalam satu paket (satu pengiriman "Jual Aset") sekaligus ke satu cabang */
+AM.buyAll=async function(bid){if(!isGA())return deny();
+ const ms=AM.market.filter(m=>m.batch===bid&&m.status==='Open'&&seeListing(m));
+ if(!ms.length)return Swal.fire({title:'Paket tidak tersedia',text:'Paket ini sudah terjual atau dibatalkan.',icon:'info',...WN});
+ const m0=ms[0],fixed=forStore(m0),opts=fixed?[fixed]:(canAll()?allStores():myBranches()).filter(b=>b!==m0.branch);
+ if(!opts.length)return Swal.fire({title:'Tidak bisa membeli',text:'Akun Anda tidak terhubung ke cabang lain selain cabang penjual.',icon:'warning',...WN});
+ const items=ms.map(m=>{const a=find(m.assetId);if(!a||a.status!=='Good')m.status='Cancelled';return{m,n:(a&&a.status==='Good')?Math.min(m.left,q(a)-onLoan(a)):0}}).filter(x=>x.n>=1);
+ if(!items.length){await save();return Swal.fire({title:'Stok tidak cukup',text:'Aset dalam paket ini tidak tersedia atau sedang dipinjam.',icon:'info',...WN})}
+ const total=items.reduce((n,x)=>n+x.n*x.m.price,0),skipped=ms.length-items.length;
+ const r=await ask(`Beli paket ${items.length} aset — ${rp(total)}`,[{k:'branch',l:fixed?'Masuk ke cabang (sesuai penawaran penjual)':'Masuk ke cabang',opts:opts.map(b=>[b,b])},{k:'note',l:'Catatan pembeli (opsional)'}],'Lanjut');
+ if(!r)return;
+ if(!(await confirmBox(`Beli ${items.length} aset seharga ${rp(total)}?`,`${items.map(x=>`${x.m.name} ×${x.n}`).join(', ')}. Aset berpindah dari ${m0.branch} ke ${r.branch}.${skipped?` ${skipped} aset dilewati karena tidak tersedia.`:''} Pembayaran antar cabang diselesaikan di luar sistem.`)))return;
+ const base=Date.now().toString(36).toUpperCase();let done=0,paid=0;
+ items.forEach((x,i)=>{if(execBuy(x.m,r.branch,x.n,r.note,`TRD-${base}-${i+1}`)){done++;paid+=x.n*x.m.price}});
+ AM.mktTab='hist';await save();switchTab('amkt');
+ Swal.fire({title:done?'Pembelian berhasil':'Tidak ada yang terbeli',text:done?`${done} aset senilai ${rp(paid)} kini terdaftar di ${r.branch}.${done<items.length?` ${items.length-done} aset gagal karena stok berubah.`:''}`:'Stok berubah. Coba lagi.',icon:done?'success':'warning',...WN})};
 AM.mktCancel=async function(id){if(!isGA())return deny();const m=AM.market.find(x=>x.id===id);if(!m||!mOwn(m))return deny();if(!(await confirmBox('Batalkan listing?',m.name)))return;m.status='Cancelled';const a=find(m.assetId);if(a)hist(a,'Listing penjualan dibatalkan');save()};
 AM.mktEdit=async function(id){if(!isGA())return deny();const m=AM.market.find(x=>x.id===id);if(!m||!mOwn(m))return deny();const a=find(m.assetId);if(!a)return;const mx=freeQty(a,m.id);
  const r=await ask('Ubah Listing',[{k:'price',l:'Harga jual per unit (Rp)',t:'number',v:m.price},{k:'qty',l:`Jumlah unit masih dijual (1–${mx})`,t:'number',v:m.left},{k:'to',l:'Dibeli oleh toko mana?',v:forStore(m),opts:[['','Semua toko (terbuka, siapa saja boleh beli)'],...buyerStores(m.branch).map(b=>[b,b])]},{k:'note',l:'Catatan',v:m.note}],'Simpan',{check:o=>{const n=parseInt(o.qty);if(!(n>=1&&n<=mx))return `Jumlah harus antara 1 dan ${mx}`;if(o.price===''||!(Number(o.price)>=0))return 'Harga wajib diisi';return ''}});
