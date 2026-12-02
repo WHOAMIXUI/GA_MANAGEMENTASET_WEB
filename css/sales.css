@@ -196,3 +196,7 @@ html[data-theme="light"] .sl-table tbody tr:hover { background: rgba(244,162,58,
 html[data-theme="light"] .inc-badge { color: color-mix(in srgb, var(--c) 72%, #000); }
 html[data-theme="light"] .inc-av { color: color-mix(in srgb, var(--c) 72%, #000); }
 html[data-theme="light"] .inc-ico { color: color-mix(in srgb, var(--ac) 75%, #000); }
+.inc-edit { color: var(--sl-gold); background: color-mix(in srgb, var(--sl-gold) 12%, transparent); border-color: color-mix(in srgb, var(--sl-gold) 34%, transparent); }
+.inc-done { color: var(--sl-up); background: color-mix(in srgb, var(--sl-up) 12%, transparent); border-color: color-mix(in srgb, var(--sl-up) 30%, transparent); cursor: default; }
+.inc-done:hover { transform: none; filter: none; }
+.inc-tools .sl-field > span { font-size: .7rem; }
