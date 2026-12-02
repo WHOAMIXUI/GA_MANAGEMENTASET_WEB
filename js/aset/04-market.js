@@ -42,17 +42,25 @@ function mktCards(){const el=$('amMktGrid');if(!el)return;const qq=(AM.mq||'').t
   <div class="mt-auto pt-4"><button onclick="AM.buyAll('${esc(m0.batch)}')" class="modern-button bg-dobah-400 text-cocoa-950 text-xs font-bold px-4 py-2"><i class="fa-solid fa-cart-shopping mr-1"></i>Beli Semua</button></div></div>`};
  el.innerHTML=G.length?G.map(g=>g.length>1?pack(g):single(g[0])).join('')
  :'<div class="glass-panel p-10 text-center text-dobah-200/50 italic md:col-span-2 xl:col-span-3">Belum ada aset yang dijual toko lain.</div>'}
+/* Pembelian paket (Beli Semua) menyimpan satu catatan per aset dengan id TRD-<kode>-1, -2, ...
+   Riwayat & cetak menggabungkannya lagi per kode yang sama, sama seperti kartu listing paketnya. Data lama ikut tergabung. */
+const tkey=x=>{const m=/^(TRD-[A-Z0-9]+)-\d+$/.exec(x.id||'');return m?m[1]:x.id};
+const tgrp=T=>{const G=[],ix={};T.forEach(x=>{const k=tkey(x);if(ix[k]===undefined){ix[k]=G.length;G.push([])}G[ix[k]].push(x)});
+ G.forEach(g=>g.sort((a,b)=>(parseInt(String(a.id).split('-').pop())||0)-(parseInt(String(b.id).split('-').pop())||0)));return G};
+const gsum=g=>g.reduce((n,x)=>n+x.total,0);
 function mkt(){const all=canAll(),mb=myBranches(),t=AM.mktTab||'browse';
  const browse=AM.market.filter(m=>m.status==='Open'&&seeListing(m)),mineL=AM.market.filter(mOwn).sort((a,b)=>(b.ts||0)-(a.ts||0)),
-  T=AM.trades.filter(x=>all||mb.includes(x.from)||mb.includes(x.to)).sort((a,b)=>(b.ts||0)-(a.ts||0)),sum=T.reduce((n,x)=>n+x.total,0);
- const tabs=[['browse','Pasar Aset ('+browse.length+')'],['mine',(all?'Semua Listing':'Listing Cabang Saya')+' ('+mineL.length+')'],['hist','Riwayat Transaksi ('+T.length+')']].map(([k,l])=>`<button onclick="AM.mTab('${k}')" class="modern-button text-xs font-bold px-4 py-2 border ${t===k?'bg-dobah-400 text-cocoa-950 border-dobah-400':'bg-cocoa-800 text-dobah-200 border-white/10'}">${l}</button>`).join('');
+  T=AM.trades.filter(x=>all||mb.includes(x.from)||mb.includes(x.to)).sort((a,b)=>(b.ts||0)-(a.ts||0)),sum=T.reduce((n,x)=>n+x.total,0),TG=tgrp(T);
+ const tabs=[['browse','Pasar Aset ('+browse.length+')'],['mine',(all?'Semua Listing':'Listing Cabang Saya')+' ('+mineL.length+')'],['hist','Riwayat Transaksi ('+TG.length+')']].map(([k,l])=>`<button onclick="AM.mTab('${k}')" class="modern-button text-xs font-bold px-4 py-2 border ${t===k?'bg-dobah-400 text-cocoa-950 border-dobah-400':'bg-cocoa-800 text-dobah-200 border-white/10'}">${l}</button>`).join('');
  let body='';
  if(t==='browse')body=`<div class="glass-panel p-4"><input placeholder="Cari aset / cabang penjual..." value="${esc(AM.mq)}" oninput="AM.mQ(this.value)" class="w-full glass-input px-3.5 py-2 text-xs sm:text-sm font-semibold"></div><div id="amMktGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>`;
  else if(t==='mine'){const rows=mineL.map(m=>`<tr class="hover:bg-white/[0.02]"><td class="p-4 font-bold text-white">${esc(m.name)}${sub(esc(m.assetId)+' · '+esc(m.createdAt))}</td><td class="p-4">${esc(m.branch)}</td><td class="p-4">${forStore(m)?esc(forStore(m)):'<span class="text-dobah-200/60">Semua toko</span>'}</td><td class="p-4 font-mono font-bold text-white">${m.left}<span class="text-dobah-200/50 text-xs"> / ${m.qty}</span></td><td class="p-4 font-mono">${rp(m.price)}</td><td class="p-4">${mbadge(m.status)}</td><td class="p-4 whitespace-nowrap">${m.status==='Open'?btn(`AM.mktEdit('${m.id}')`,'fa-pen','Ubah harga / jumlah')+btn(`AM.mktCancel('${m.id}')`,'fa-ban','Batalkan listing','text-rose-400'):''}${isGA()?btn(`AM.mktDel('${m.id}')`,'fa-trash','Hapus listing','text-rose-400'):''}</td></tr>`).join('');
   body=tbl(th('Aset','Cabang Penjual','Dibeli oleh','Sisa / Awal','Harga / Unit','Status','Aksi'),rows,'Belum ada listing. Klik “Jual Aset” untuk memasang aset ke toko lain.')}
- else{const rows=T.map(x=>`<tr class="hover:bg-white/[0.02]"><td class="p-4 whitespace-nowrap">${esc(x.date)}${sub(esc(x.id))}</td><td class="p-4 font-bold text-white">${esc(x.name)}${sub(esc(x.category)||'—')}</td><td class="p-4 text-xs">${esc(x.from)} <i class="fa-solid fa-arrow-right mx-1 text-dobah-400"></i> ${esc(x.to)}${sub('Penjual: '+esc(x.seller)+' · Pembeli: '+esc(x.buyer))}</td><td class="p-4 font-mono font-bold text-white">${x.qty}</td><td class="p-4 font-mono">${rp(x.price)}</td><td class="p-4 font-mono font-bold text-white">${rp(x.total)}</td><td class="p-4 whitespace-nowrap">${btn(`AM.mktPrint('trade','${x.id}')`,'fa-print','Cetak PDF transaksi')}${isGA()?btn(`AM.tradeDel('${x.id}')`,'fa-trash','Hapus riwayat transaksi','text-rose-400'):''}</td></tr>`).join('');
+ else{const rows=TG.map(g=>{const x=g[0],k=tkey(x),one=g.length===1,cats=[...new Set(g.map(y=>y.category).filter(Boolean))].join(', ')||'—';
+   const ln=(f,c)=>g.map(y=>`<div class="leading-6${c?' '+c:''}">${f(y)}</div>`).join('');
+   return `<tr class="hover:bg-white/[0.02]"><td class="p-4 whitespace-nowrap align-top">${esc(x.date)}${sub(esc(k)+(one?'':' · Paket '+g.length+' aset'))}</td><td class="p-4 font-bold text-white align-top">${ln(y=>esc(y.name),'')}${sub(esc(cats))}</td><td class="p-4 text-xs align-top">${esc(x.from)} <i class="fa-solid fa-arrow-right mx-1 text-dobah-400"></i> ${esc(x.to)}${sub('Penjual: '+esc(x.seller)+' · Pembeli: '+esc(x.buyer))}</td><td class="p-4 font-mono font-bold text-white align-top">${ln(y=>y.qty)}</td><td class="p-4 font-mono align-top">${ln(y=>rp(y.price))}</td><td class="p-4 font-mono font-bold text-white align-top">${ln(y=>rp(y.total))}${one?'':`<div class="mt-1 pt-1 border-t border-white/10 text-dobah-300">${rp(gsum(g))}<span class="block text-[10px] font-semibold text-dobah-200/60">total paket</span></div>`}</td><td class="p-4 whitespace-nowrap align-top">${btn(`AM.mktPrint('trade','${k}')`,'fa-print',one?'Cetak PDF transaksi':'Cetak PDF paket')}${isGA()?btn(`AM.tradeDel('${k}')`,'fa-trash',one?'Hapus riwayat transaksi':'Hapus riwayat paket','text-rose-400'):''}</td></tr>`}).join('');
   body=tbl(th('Tanggal','Aset','Dari → Ke','Qty','Harga / Unit','Total','Aksi'),rows,'Belum ada transaksi jual beli antar toko.')}
- $('view-amkt').innerHTML=`<div class="grid grid-cols-2 lg:grid-cols-4 gap-4">${kpi('Dijual Toko Lain',sq(browse.map(m=>({qty:m.left}))),'fa-store')}${kpi('Listing Aktif Saya',mineL.filter(m=>m.status==='Open').length,'fa-tag','emerald')}${kpi('Transaksi',T.length,'fa-handshake','blue')}${kpi('Nilai Transaksi',rp(sum),'fa-wallet')}</div>
+ $('view-amkt').innerHTML=`<div class="grid grid-cols-2 lg:grid-cols-4 gap-4">${kpi('Dijual Toko Lain',sq(browse.map(m=>({qty:m.left}))),'fa-store')}${kpi('Listing Aktif Saya',mineL.filter(m=>m.status==='Open').length,'fa-tag','emerald')}${kpi('Transaksi',TG.length,'fa-handshake','blue')}${kpi('Nilai Transaksi',rp(sum),'fa-wallet')}</div>
  <div class="flex flex-wrap justify-between items-center gap-3"><div class="flex gap-2 flex-wrap">${tabs}</div><div class="flex gap-2 flex-wrap">${t!=='browse'?`<button onclick="AM.mktPrint('${t}')" class="modern-button bg-cocoa-800 text-dobah-200 border border-white/10 text-xs font-bold px-4 py-2"><i class="fa-solid fa-print mr-1"></i>Cetak PDF</button>`:''}${isGA()?`<button onclick="switchTab('asls')" class="modern-button bg-cocoa-800 text-dobah-200 border border-white/10 text-xs font-bold px-4 py-2"><i class="fa-solid fa-money-bill-trend-up mr-1"></i>Dashboard Penjualan</button>`:''}<button onclick="AM.sell()" class="modern-button bg-dobah-400 text-cocoa-950 text-xs font-bold px-4 py-2"><i class="fa-solid fa-tag mr-1"></i>Jual Aset</button></div></div>${body}`;
  if(t==='browse')mktCards()}
 AM.mTab=function(k){AM.mktTab=k;mkt()};
@@ -166,9 +174,9 @@ AM.mktDel=async function(id){if(!isGA())return deny();const m=AM.market.find(x=>
  if(!(await confirmBox('Hapus listing “'+m.name+'”?',txt)))return;
  const a=find(m.assetId);if(a)hist(a,'Listing penjualan dihapus ('+m.id+')');
  AM.market=AM.market.filter(x=>x.id!==id);await save();switchTab('amkt')};
-AM.tradeDel=async function(id){if(!isGA())return deny();const x=AM.trades.find(t=>t.id===id);if(!x)return;
- if(!(await confirmBox('Hapus riwayat transaksi '+x.id+'?','Hanya catatan transaksi yang dihapus dari riwayat dan laporan. Aset yang sudah berpindah ke '+x.to+' TIDAK dikembalikan.')))return;
- AM.trades=AM.trades.filter(t=>t.id!==id);await save();switchTab('amkt')};
+AM.tradeDel=async function(id){if(!isGA())return deny();const g=AM.trades.filter(t=>tkey(t)===id);if(!g.length)return;const x=g[0];
+ if(!(await confirmBox(g.length>1?'Hapus riwayat paket '+g.length+' aset ('+id+')?':'Hapus riwayat transaksi '+x.id+'?','Hanya catatan transaksi yang dihapus dari riwayat dan laporan. Aset yang sudah berpindah ke '+x.to+' TIDAK dikembalikan.')))return;
+ AM.trades=AM.trades.filter(t=>tkey(t)!==id);await save();switchTab('amkt')};
 /* --- cetak PDF (template sama dengan cetak pengajuan di Daftar & Status: #print-sheet + window.print) --- */
 AM.mktPrint=async function(kind,id){const all=canAll(),mb=myBranches(),u=user()||{};
  const logoEl=document.querySelector('#loginModal img[alt="Dobah"]')||document.querySelector('img[data-logo="full"]'),logo=logoEl?logoEl.src:'';
@@ -176,14 +184,14 @@ AM.mktPrint=async function(kind,id){const all=canAll(),mb=myBranches(),u=user()|
  const foot=`<div class="ps-foot"><span>GA MAINTENANCE &middot; Dobah</span><span>Dicetak oleh ${esc(u.name||'-')} &middot; ${esc(stamp())}</span></div>`;
  const head=(title,sub2)=>`<div class="ps-head">${logo?`<img src="${logo}" alt="Dobah">`:'<b>DOBAH</b>'}<div class="ps-title"><h1>${title}</h1><p>${sub2}</p></div></div>`;
  let html='',fname='Jual-Beli-Aset';
- if(kind==='trade'){const x=AM.trades.find(t=>t.id===id);if(!x)return Swal.fire({title:'Transaksi tidak ditemukan',icon:'info',...WN});
-  fname='Transaksi-'+x.id;
-  html=`<div class="ps">${head('FORM JUAL BELI ASET ANTAR TOKO','#'+esc(x.id))}
+ if(kind==='trade'){const g=tgrp(AM.trades.filter(t=>tkey(t)===id))[0];if(!g)return Swal.fire({title:'Transaksi tidak ditemukan',icon:'info',...WN});const x=g[0],gt=gsum(g);
+  fname='Transaksi-'+id;
+  html=`<div class="ps">${head('FORM JUAL BELI ASET ANTAR TOKO','#'+esc(id))}
    <div class="ps-grid"><div><span>Tanggal</span><b>${esc(x.date)}</b></div><div><span>Toko penjual</span><b>${esc(x.from)}</b></div><div><span>Toko pembeli</span><b>${esc(x.to)}</b></div>
-   <div><span>Penjual</span><b>${esc(x.seller||'-')}</b></div><div><span>Pembeli</span><b>${esc(x.buyer||'-')}</b></div><div><span>Total</span><b>${rp(x.total)}</b></div></div>
+   <div><span>Penjual</span><b>${esc(x.seller||'-')}</b></div><div><span>Pembeli</span><b>${esc(x.buyer||'-')}</b></div><div><span>Total</span><b>${rp(gt)}</b></div></div>
    <h2>Rincian aset</h2><table><thead><tr><th class="c" style="width:28px">No</th><th>Aset</th><th>Kategori</th><th class="c" style="width:50px">Qty</th><th class="r">Harga / Unit</th><th class="r">Total</th></tr></thead>
-   <tbody><tr><td class="c">1</td><td><b>${esc(x.name)}</b><br><small>${esc(x.assetId)}${x.newAssetId&&x.newAssetId!==x.assetId?' &rarr; '+esc(x.newAssetId):''}</small></td><td>${esc(x.category||'-')}</td><td class="c"><b>${x.qty}</b></td><td class="r">${rp(x.price)}</td><td class="r"><b>${rp(x.total)}</b></td></tr></tbody></table>
-   ${x.note?`<h2>Catatan pembeli</h2><div class="ps-box">${esc(x.note)}</div>`:''}
+   <tbody>${g.map((y,n)=>`<tr><td class="c">${n+1}</td><td><b>${esc(y.name)}</b><br><small>${esc(y.assetId)}${y.newAssetId&&y.newAssetId!==y.assetId?' &rarr; '+esc(y.newAssetId):''}</small></td><td>${esc(y.category||'-')}</td><td class="c"><b>${y.qty}</b></td><td class="r">${rp(y.price)}</td><td class="r"><b>${rp(y.total)}</b></td></tr>`).join('')}</tbody>${g.length>1?`<tfoot><tr><td colspan="5" class="r">TOTAL</td><td class="r">${rp(gt)}</td></tr></tfoot>`:''}</table>
+   ${(g.find(y=>y.note)||{}).note?`<h2>Catatan pembeli</h2><div class="ps-box">${esc(g.find(y=>y.note).note)}</div>`:''}
    <div class="ps-sign"><div><b>${esc(x.seller||'')}</b><span>Penjual (${esc(x.from)})</span></div><div><b>${esc(x.buyer||'')}</b><span>Pembeli (${esc(x.to)})</span></div><div><b>&nbsp;</b><span>Manager GA</span></div></div>${foot}</div>`}
  else if(kind==='mine'){const L=AM.market.filter(mOwn).sort((a,b)=>(b.ts||0)-(a.ts||0));if(!L.length)return Swal.fire({title:'Belum ada data',text:'Tidak ada listing untuk dicetak.',icon:'info',...WN});
   fname='Listing-Jual-Aset';const act=L.filter(m=>m.status==='Open').reduce((n,m)=>n+m.left*m.price,0);
@@ -192,11 +200,11 @@ AM.mktPrint=async function(kind,id){const all=canAll(),mb=myBranches(),u=user()|
    <h2>Daftar listing</h2><table><thead><tr><th class="c" style="width:28px">No</th><th>Aset</th><th>Toko penjual</th><th>Dibeli oleh</th><th class="c">Sisa / Awal</th><th class="r">Harga / Unit</th><th class="c">Status</th></tr></thead><tbody>
    ${L.map((m,i)=>`<tr><td class="c">${i+1}</td><td><b>${esc(m.name)}</b><br><small>${esc(m.assetId)} &middot; ${esc(m.createdAt)}</small></td><td>${esc(m.branch)}</td><td>${esc(toLabel(m))}</td><td class="c">${m.left} / ${m.qty}</td><td class="r">${rp(m.price)}</td><td class="c">${({Open:'Dijual',Sold:'Terjual',Cancelled:'Dibatalkan'})[m.status]||esc(m.status)}</td></tr>`).join('')}</tbody></table>${foot}</div>`}
  else{if(!T.length)return Swal.fire({title:'Belum ada data',text:'Belum ada transaksi jual beli untuk dicetak.',icon:'info',...WN});
-  fname='Riwayat-Jual-Beli-Aset';const sum=T.reduce((n,x)=>n+x.total,0),qt=T.reduce((n,x)=>n+x.qty,0);
+  fname='Riwayat-Jual-Beli-Aset';const sum=T.reduce((n,x)=>n+x.total,0),qt=T.reduce((n,x)=>n+x.qty,0),TG=tgrp(T);
   html=`<div class="ps">${head('LAPORAN JUAL BELI ASET ANTAR TOKO',esc(today()))}
-   <div class="ps-grid"><div><span>Jumlah transaksi</span><b>${T.length}</b></div><div><span>Total unit</span><b>${qt}</b></div><div><span>Nilai transaksi</span><b>${rp(sum)}</b></div></div>
+   <div class="ps-grid"><div><span>Jumlah transaksi</span><b>${TG.length}</b></div><div><span>Total unit</span><b>${qt}</b></div><div><span>Nilai transaksi</span><b>${rp(sum)}</b></div></div>
    <h2>Riwayat transaksi</h2><table><thead><tr><th class="c" style="width:28px">No</th><th>Tanggal</th><th>Aset</th><th>Dari &rarr; Ke</th><th class="c" style="width:40px">Qty</th><th class="r">Harga / Unit</th><th class="r">Total</th></tr></thead><tbody>
-   ${T.map((x,i)=>`<tr><td class="c">${i+1}</td><td>${esc(x.date)}<br><small>${esc(x.id)}</small></td><td><b>${esc(x.name)}</b><br><small>${esc(x.category||'-')}</small></td><td>${esc(x.from)} &rarr; ${esc(x.to)}<br><small>${esc(x.seller||'-')} / ${esc(x.buyer||'-')}</small></td><td class="c">${x.qty}</td><td class="r">${rp(x.price)}</td><td class="r">${rp(x.total)}</td></tr>`).join('')}</tbody>
+   ${TG.map((g,i)=>{const x=g[0],J=f=>g.map(f).join('<br>');return `<tr><td class="c">${i+1}</td><td>${esc(x.date)}<br><small>${esc(tkey(x))}${g.length>1?' &middot; Paket '+g.length+' aset':''}</small></td><td>${J(y=>`<b>${esc(y.name)}</b>`)}<br><small>${esc([...new Set(g.map(y=>y.category).filter(Boolean))].join(', ')||'-')}</small></td><td>${esc(x.from)} &rarr; ${esc(x.to)}<br><small>${esc(x.seller||'-')} / ${esc(x.buyer||'-')}</small></td><td class="c">${J(y=>y.qty)}</td><td class="r">${J(y=>rp(y.price))}</td><td class="r">${J(y=>rp(y.total))}${g.length>1?`<br><b>${rp(gsum(g))}</b>`:''}</td></tr>`}).join('')}</tbody>
    <tfoot><tr><td colspan="6" class="r">TOTAL</td><td class="r">${rp(sum)}</td></tr></tfoot></table>
    <div class="ps-sign"><div><b>&nbsp;</b><span>Dibuat oleh</span></div><div><b>&nbsp;</b><span>Kepala Cabang</span></div><div><b>&nbsp;</b><span>Manager GA</span></div></div>${foot}</div>`}
  document.getElementById('print-sheet').innerHTML=html;
