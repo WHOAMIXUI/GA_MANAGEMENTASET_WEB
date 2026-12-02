@@ -45,14 +45,43 @@ AM.report=async function(pre){syncKinds();const E=mine().filter(a=>!dead(a)&&fre
  await save();
  if(k==='mtc'){switchTab('amtc');return Swal.fire({title:'Masuk ke menu Maintenance',text:`${n} unit “${a.name}” berstatus Maintenance. Jadwalkan vendor/servisnya dari menu ini.`,icon:'success',...WN})}
  Swal.fire({title:'Laporan tersimpan',text:`${n} unit “${a.name}” dicatat: ${lab}. Sisa unit Baik di baris asal: ${q(a)===n&&tgt===a?0:q(a)}.`,icon:'success',...WN})};
-function incView(){syncKinds();const all=canAll(),mb=myBranches(),f=AM.incF||'all',ga=isGA();
- const L=AM.incidents.filter(i=>i.kind!=='mtc'&&(all||mb.includes(i.branch))).sort((a,b)=>(b.ts||0)-(a.ts||0)),V=L.filter(i=>f==='all'||i.kind===f),
-  sq2=k=>L.filter(i=>i.kind===k).reduce((n,i)=>n+i.qty,0),loss=L.reduce((n,i)=>n+(i.loss||0),0),comp=L.reduce((n,i)=>n+(i.comp||0),0);
- const tabs=[['all','Semua ('+L.length+')'],...Object.keys(KIND).filter(k=>k!=='mtc'&&(!isHid(k)||AM.incidents.some(i=>i.kind===k))).map(k=>[k,KIND[k][1]+' ('+L.filter(i=>i.kind===k).length+')'])].map(([k,l])=>`<button onclick="AM.incTab('${k}')" class="modern-button text-xs font-bold px-4 py-2 border ${f===k?'bg-dobah-400 text-cocoa-950 border-dobah-400':'bg-cocoa-800 text-dobah-200 border-white/10'}">${l}</button>`).join('');
- const rows=V.map(i=>`<tr class="hover:bg-white/[0.02]"><td class="p-4 whitespace-nowrap">${esc(i.date)}${sub(esc(i.id))}</td><td class="p-4 font-bold text-white">${esc(i.name)}${sub(esc(i.branch)||'-')}</td><td class="p-4">${kbadge(i.kind)}${i.found?sub('<span class="text-emerald-400">Ditemukan '+esc(i.found)+'</span>'):''}</td><td class="p-4 font-mono font-bold text-white text-base">${i.qty}</td><td class="p-4">${esc(i.who)||'<span class="text-dobah-200/40">—</span>'}</td>${ga?`<td class="p-4 font-mono">${rp(i.loss)}${i.comp?sub('Ganti rugi '+rp(i.comp)):''}</td>`:''}<td class="p-4 text-xs">${esc(i.note)||'—'}${sub('Pelapor: '+esc(i.by))}</td><td class="p-4">${ga?btn(`AM.incDel('${i.id}')`,'fa-trash','Hapus catatan (aset tidak berubah)','text-rose-400'):''}</td></tr>`).join('');
- $('view-ainc').innerHTML=`<div class="grid grid-cols-2 lg:grid-cols-5 gap-4">${kpi('Rusak (karyawan)',sq2('dmg_emp')+' unit','fa-user-xmark','amber')}${kpi('Rusak (wajar)',sq2('dmg_use')+' unit','fa-wrench','rose')}${kpi('Hilang',sq2('lost')+' unit','fa-magnifying-glass','violet')}${ga?kpi('Total Kerugian',rp(loss),'fa-money-bill-trend-up','rose')+kpi('Ganti Rugi Dibebankan',rp(comp),'fa-hand-holding-dollar','emerald'):''}</div>
- <div class="flex flex-wrap justify-between items-center gap-3"><div class="flex gap-2 flex-wrap">${tabs}</div><div class="flex gap-2"><button onclick="AM.report()" class="modern-button bg-dobah-400 text-cocoa-950 text-xs font-bold px-4 py-2"><i class="fa-solid fa-flag mr-1"></i>Lapor Rusak / Hilang</button></div></div>`
- +tbl(th('Tanggal','Aset','Klasifikasi','Qty','Karyawan Terkait',...(ga?['Nilai Kerugian']:[]),'Catatan','Aksi'),rows,'Belum ada laporan aset rusak atau hilang.')}
+/* ---- tampilan halaman Aset Rusak & Hilang (gaya di css/sales.css, kelas sl-* / inc-*) ---- */
+const INC_C={amber:'#f59e0b',orange:'#f97316',violet:'#8b5cf6',rose:'#f43f5e',sky:'#0ea5e9',slate:'#94a3b8'},INC_PAGE=15;
+const incFd=d=>{const M=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];return d&&/^\d{4}-\d{2}-\d{2}/.test(d)?`${+d.slice(8,10)} ${M[+d.slice(5,7)-1]} ${d.slice(0,4)}`:(d||'-')};
+const incBadge=k=>{const[c,l]=KIND[k]||['slate',k];return `<span class="inc-badge" style="--c:${INC_C[c]||INC_C.slate}">${esc(l)}</span>`};
+function incData(){const all=canAll(),mb=myBranches(),f=AM.incF||'all',qq=(AM.incQs||'').trim().toLowerCase();
+ const L=AM.incidents.filter(i=>i.kind!=='mtc'&&(all||mb.includes(i.branch))).sort((a,b)=>(b.ts||0)-(a.ts||0));
+ const V=L.filter(i=>(f==='all'||i.kind===f)&&(!qq||[i.name,i.id,i.branch,i.division,i.who,i.note,i.by,(KIND[i.kind]||[])[1]].some(x=>String(x||'').toLowerCase().includes(qq))));
+ return{L,V,f}}
+function incTable(){const box=$('incTbl');if(!box)return;const ga=isGA(),{V}=incData(),pages=Math.max(1,Math.ceil(V.length/INC_PAGE));
+ AM.incP=Math.min(Math.max(1,AM.incP||1),pages);const p=AM.incP,from=(p-1)*INC_PAGE,S=V.slice(from,from+INC_PAGE);
+ if(!V.length){box.innerHTML=`<div class="inc-none"><i class="fa-solid fa-box-open"></i><span>${AM.incQs?'Tidak ada laporan yang cocok dengan pencarian.':'Belum ada laporan aset rusak atau hilang.'}</span></div>`;return}
+ const rows=S.map(i=>{const c=INC_C[(KIND[i.kind]||['slate'])[0]]||INC_C.slate;
+  return `<tr><td class="sl-num" style="white-space:nowrap">${esc(incFd(i.date))}<small>${esc(i.id)}</small></td>
+  <td><div class="inc-name"><span class="inc-av" style="--c:${c}"><i class="fa-solid fa-box-open"></i></span><div class="sl-strong">${esc(i.name)}<small><i class="fa-solid fa-store" style="margin-right:.3rem"></i>${esc(i.branch)||'-'}${i.division?' · '+esc(i.division):''}</small></div></div></td>
+  <td>${incBadge(i.kind)}${i.found?`<small class="inc-found">Ditemukan ${esc(i.found)}</small>`:''}</td>
+  <td style="text-align:center"><span class="inc-qty sl-num">${i.qty}</span></td>
+  <td>${i.who?esc(i.who):'<span class="inc-zero">—</span>'}</td>
+  ${ga?`<td class="sl-num" style="white-space:nowrap">${i.loss?`<span class="sl-strong sl-dn">${rp(i.loss)}</span>`:`<span class="inc-zero">${rp(0)}</span>`}${i.comp?`<small class="sl-up">Ganti rugi ${rp(i.comp)}</small>`:''}</td>`:''}
+  <td><div class="inc-note">${esc(i.note)||'<span class="inc-zero">—</span>'}</div><small>Pelapor: ${esc(i.by)}</small></td>
+  ${ga?`<td style="text-align:center"><button type="button" class="inc-act" onclick="AM.incDel('${i.id}')" title="Hapus catatan (aset tidak berubah)" aria-label="Hapus catatan ${esc(i.id)}"><i class="fa-solid fa-trash"></i></button></td>`:''}</tr>`}).join('');
+ const nums=[];for(let n=Math.max(1,p-2);n<=Math.min(pages,Math.max(p+2,5));n++)nums.push(n);
+ const pager=pages>1?`<div class="sl-pager"><button type="button" class="sl-pg" onclick="AM.incPage(${p-1})" ${p<=1?'disabled':''} aria-label="Halaman sebelumnya"><i class="fa-solid fa-chevron-left"></i></button>${nums.map(n=>`<button type="button" class="sl-pg ${n===p?'on':''}" onclick="AM.incPage(${n})">${n}</button>`).join('')}<button type="button" class="sl-pg" onclick="AM.incPage(${p+1})" ${p>=pages?'disabled':''} aria-label="Halaman berikutnya"><i class="fa-solid fa-chevron-right"></i></button></div>`:'';
+ box.innerHTML=`<div class="sl-scroll"><table class="sl-table" style="min-width:${ga?'64':'52'}rem"><thead><tr><th>Tanggal</th><th>Aset</th><th>Klasifikasi</th><th style="text-align:center">Qty</th><th>Karyawan Terkait</th>${ga?'<th>Nilai Kerugian</th>':''}<th>Catatan</th>${ga?'<th style="text-align:center">Aksi</th>':''}</tr></thead><tbody>${rows}</tbody></table></div>
+ <div class="sl-tfoot"><span>Menampilkan ${from+1}–${from+S.length} dari ${V.length} laporan</span>${pager}</div>`}
+function incView(){syncKinds();const ga=isGA(),{L,f}=incData();
+ const sq2=k=>L.filter(i=>i.kind===k).reduce((n,i)=>n+i.qty,0),loss=L.reduce((n,i)=>n+(i.loss||0),0),comp=L.reduce((n,i)=>n+(i.comp||0),0),units=L.reduce((n,i)=>n+i.qty,0);
+ const ik=(lbl,val,ic,c,foot,pct)=>`<div class="sl-card inc-kpi" style="--ac:${INC_C[c]}"><div class="inc-kpi-top"><span class="inc-ico"><i class="fa-solid ${ic}"></i></span><span class="sl-kpi-lbl">${lbl}</span></div><div class="sl-kpi-val sl-num">${val}</div>${pct!=null?`<div class="inc-bar"><i style="width:${pct}%"></i></div>`:''}<div class="sl-kpi-note">${foot}</div></div>`;
+ const share=n=>units?Math.round(n/units*100):0,uk=(lbl,k,ic,c)=>{const n=sq2(k);return ik(lbl,n+' unit',ic,c,`${L.filter(i=>i.kind===k).length} laporan · ${share(n)}% dari semua`,share(n))};
+ const kpis=uk('Rusak (karyawan)','dmg_emp','fa-user-xmark','amber')+uk('Rusak (wajar)','dmg_use','fa-wrench','rose')+uk('Hilang','lost','fa-magnifying-glass','violet')
+  +(ga?ik('Total Kerugian',rp(loss),'fa-money-bill-trend-up','rose',`dari ${units} unit dilaporkan`)+ik('Ganti Rugi Dibebankan',rp(comp),'fa-hand-holding-dollar','emerald',loss?`${Math.round(comp/loss*100)}% dari total kerugian`:'Belum ada kerugian'):'');
+ const kinds=Object.keys(KIND).filter(k=>k!=='mtc'&&(!isHid(k)||AM.incidents.some(i=>i.kind===k)));
+ const chip=(k,l,n,c)=>`<button type="button" onclick="AM.incTab('${k}')" class="inc-chip ${f===k?'on':''}"${c?` style="--c:${c}"`:''}>${c?'<i></i>':''}${esc(l)}<b>${n}</b></button>`;
+ const chips=chip('all','Semua',L.length)+kinds.map(k=>chip(k,KIND[k][1],L.filter(i=>i.kind===k).length,INC_C[KIND[k][0]]||INC_C.slate)).join('');
+ $('view-ainc').innerHTML=`<div class="sl"><div class="inc-kpis">${kpis}</div>
+  <div class="inc-toolbar"><div class="inc-chips">${chips}</div><div class="inc-tools"><input type="search" class="sl-search" placeholder="Cari aset, cabang, karyawan…" value="${esc(AM.incQs||'')}" oninput="AM.incSearch(this.value)" aria-label="Cari laporan"><button type="button" class="sl-btn sl-pri" onclick="AM.report()"><i class="fa-solid fa-flag"></i>Lapor Rusak / Hilang</button></div></div>
+  <div class="sl-card"><div id="incTbl"></div></div></div>`;
+ incTable()}
 /* kelola klasifikasi — tampil di tab Master Data & Akun (kartu "Klasifikasi rusak / hilang").
    Hapus klasifikasi bawaan / yang sudah dipakai laporan = disembunyikan dari pilihan (laporan lama tetap menampilkan namanya, bisa dipulihkan).
    Klasifikasi buatan GA yang belum pernah dipakai dihapus permanen. */
@@ -84,7 +113,9 @@ AM.kindAct=async function(act,id){if(!isGA())return deny();syncKinds();
   if(!(await confirmBox('Hapus klasifikasi?',perm?`“${KIND[id][1]}” akan dihapus permanen (belum pernah dipakai laporan).`:`“${KIND[id][1]}” dihapus dari pilihan. Laporan lama tetap tampil dan bisa dipulihkan.`)))return;
   if(perm)appState.incidentKinds=appState.incidentKinds.filter(z=>z.id!==id);else{appState.hiddenKinds=appState.hiddenKinds||[];if(!appState.hiddenKinds.includes(id))appState.hiddenKinds.push(id)}
   await kSave()}};
-AM.incTab=function(k){AM.incF=k;incView()};
+AM.incTab=function(k){AM.incF=k;AM.incP=1;incView()};
+AM.incPage=function(n){AM.incP=n;incTable()};
+AM.incSearch=function(v){clearTimeout(AM._incT);AM._incT=setTimeout(()=>{AM.incQs=v;AM.incP=1;incTable()},150)};
 AM.incDel=async function(id){if(!isGA())return deny();if(!(await confirmBox('Hapus catatan?','Hanya catatan laporan yang dihapus, status unit aset tidak berubah.')))return;AM.incidents=AM.incidents.filter(i=>i.id!==id);save()};
 
 function divBlock(){const L=mine().filter(a=>!dead(a)),g={};L.forEach(a=>{const k=a.division||'(Belum dialokasikan)';const x=g[k]=g[k]||{u:0,v:0,b:0};x.u+=q(a);x.v+=tot(a);x.b+=dep(a).book});
