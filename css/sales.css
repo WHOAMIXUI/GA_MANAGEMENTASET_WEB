@@ -200,3 +200,17 @@ html[data-theme="light"] .inc-ico { color: color-mix(in srgb, var(--ac) 75%, #00
 .inc-done { color: var(--sl-up); background: color-mix(in srgb, var(--sl-up) 12%, transparent); border-color: color-mix(in srgb, var(--sl-up) 30%, transparent); cursor: default; }
 .inc-done:hover { transform: none; filter: none; }
 .inc-tools .sl-field > span { font-size: .7rem; }
+
+/* Tabel Rusak & Hilang: lebar kolom dikunci supaya sama di semua halaman (tidak perlu geser kiri-kanan di layar lebar) */
+.sl-table.inc-table { table-layout: fixed; width: 100%; min-width: 0; font-size: .74rem; }
+.inc-table th, .inc-table td { padding: .7rem .55rem; overflow-wrap: anywhere; }
+.inc-table th { white-space: normal; line-height: 1.25; }
+.inc-table td small { overflow-wrap: anywhere; }
+.inc-table .inc-name { min-width: 0; gap: .5rem; }
+.inc-table .inc-av { width: 1.7rem; height: 1.7rem; font-size: .7rem; }
+.inc-table .inc-badge { white-space: normal; align-items: flex-start; border-radius: .7rem; line-height: 1.25; padding: .25rem .55rem; }
+.inc-table .inc-badge::before { margin-top: .28rem; flex: 0 0 auto; }
+.inc-table .sl-num { font-size: .72rem; }
+.inc-acts { display: flex; align-items: center; justify-content: center; gap: .3rem; }
+.inc-table .inc-act { width: 1.8rem; height: 1.8rem; flex: 0 0 auto; }
+@media (max-width: 1000px) { .sl-table.inc-table { min-width: 58rem; } } /* layar sempit: boleh geser */
