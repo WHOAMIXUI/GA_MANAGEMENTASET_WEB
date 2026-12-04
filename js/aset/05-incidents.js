@@ -46,7 +46,7 @@ AM.report=async function(pre){syncKinds();const E=mine().filter(a=>!dead(a)&&fre
  if(k==='mtc'){switchTab('amtc');return Swal.fire({title:'Masuk ke menu Maintenance',text:`${n} unit “${a.name}” berstatus Maintenance. Jadwalkan vendor/servisnya dari menu ini.`,icon:'success',...WN})}
  Swal.fire({title:'Laporan tersimpan',text:`${n} unit “${a.name}” dicatat: ${lab}. Sisa unit Baik di baris asal: ${q(a)===n&&tgt===a?0:q(a)}.`,icon:'success',...WN})};
 /* ---- tampilan halaman Aset Rusak & Hilang (gaya di css/sales.css, kelas sl-* / inc-*) ---- */
-const INC_C={amber:'#f59e0b',orange:'#f97316',violet:'#8b5cf6',rose:'#f43f5e',sky:'#0ea5e9',slate:'#94a3b8'},INC_PAGE=15;
+const INC_C={amber:'#f59e0b',orange:'#f97316',violet:'#8b5cf6',rose:'#f43f5e',sky:'#0ea5e9',slate:'#94a3b8',emerald:'#10b981'},INC_PAGE=15;
 const INC_RES={buy:'Dibelikan yang baru',emp:'Diganti oleh karyawan',found:'Ditemukan kembali',mtc:'Diservis'};
 const incFd=d=>{const M=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];return d&&/^\d{4}-\d{2}-\d{2}/.test(d)?`${+d.slice(8,10)} ${M[+d.slice(5,7)-1]} ${d.slice(0,4)}`:(d||'-')};
 const incBadge=k=>{const[c,l]=KIND[k]||['slate',k];return `<span class="inc-badge" style="--c:${INC_C[c]||INC_C.slate}">${esc(l)}</span>`};
@@ -83,10 +83,13 @@ function incView(){syncKinds();const ga=isGA(),{L,f,brs}=incData();
  if(AM.incB&&!brs.includes(AM.incB))AM.incB='';
  const sq2=k=>L.filter(i=>i.kind===k).reduce((n,i)=>n+i.qty,0),loss=L.reduce((n,i)=>n+(i.loss||0),0),comp=L.reduce((n,i)=>n+(i.comp||0),0),units=L.reduce((n,i)=>n+i.qty,0);
  const ik=(lbl,val,ic,c,foot,pct)=>`<div class="sl-card inc-kpi" style="--ac:${INC_C[c]}"><div class="inc-kpi-top"><span class="inc-ico"><i class="fa-solid ${ic}"></i></span><span class="sl-kpi-lbl">${lbl}</span></div><div class="sl-kpi-val sl-num">${val}</div>${pct!=null?`<div class="inc-bar"><i style="width:${pct}%"></i></div>`:''}<div class="sl-kpi-note">${foot}</div></div>`;
- const share=n=>units?Math.round(n/units*100):0,uk=(lbl,k,ic,c)=>{const n=sq2(k);return ik(lbl,n+' unit',ic,c,`${L.filter(i=>i.kind===k).length} laporan · ${share(n)}% dari semua`,share(n))};
- const kpis=uk('Rusak (karyawan)','dmg_emp','fa-user-xmark','amber')+uk('Rusak (wajar)','dmg_use','fa-wrench','rose')+uk('Hilang','lost','fa-magnifying-glass','violet')
-  +(ga?ik('Total Kerugian',rp(loss),'fa-money-bill-trend-up','rose',`dari ${units} unit dilaporkan`)+ik('Ganti Rugi Dibebankan',rp(comp),'fa-hand-holding-dollar','emerald',loss?`${Math.round(comp/loss*100)}% dari total kerugian`:'Belum ada kerugian'):'');
+ const share=n=>units?Math.round(n/units*100):0;
+ /* kartu dibuat dari daftar klasifikasi yang SAMA dengan chip/daftar (termasuk klasifikasi buatan GA), jadi angkanya selalu sinkron */
  const kinds=Object.keys(KIND).filter(k=>k!=='mtc'&&(!isHid(k)||AM.incidents.some(i=>i.kind===k)));
+ const kIco=k=>k==='dmg_emp'?'fa-user-xmark':k==='lost'||KEFF[k]==='Lost'?'fa-magnifying-glass':'fa-wrench';
+ const uk=k=>{const n=sq2(k);return ik(KIND[k][1],n+' unit',kIco(k),KIND[k][0],`${L.filter(i=>i.kind===k).length} laporan · ${share(n)}% dari semua`,share(n))};
+ const kpis=kinds.map(uk).join('')
+  +(ga?ik('Total Kerugian',rp(loss),'fa-money-bill-trend-up','rose',`dari ${units} unit dilaporkan`)+ik('Ganti Rugi Dibebankan',rp(comp),'fa-hand-holding-dollar','emerald',loss?`${Math.round(comp/loss*100)}% dari total kerugian`:'Belum ada kerugian'):'');
  const chip=(k,l,n,c)=>`<button type="button" onclick="AM.incTab('${k}')" class="inc-chip ${f===k?'on':''}"${c?` style="--c:${c}"`:''}>${c?'<i></i>':''}${esc(l)}<b>${n}</b></button>`;
  const chips=chip('all','Semua',L.length)+kinds.map(k=>chip(k,KIND[k][1],L.filter(i=>i.kind===k).length,INC_C[KIND[k][0]]||INC_C.slate)).join('');
  const stSel=`<label class="sl-field"><span>Status</span><select class="sl-sel" onchange="AM.incStat(this.value)">${[['','Semua'],['open','Belum ditangani ('+L.filter(i=>incState(i)==='open').length+')'],['mtc','Dalam maintenance ('+L.filter(i=>incState(i)==='mtc').length+')'],['done','Selesai ('+L.filter(i=>incState(i)==='done').length+')']].map(([v,l])=>`<option value="${v}"${(AM.incS||'')===v?' selected':''}>${l}</option>`).join('')}</select></label>`;
