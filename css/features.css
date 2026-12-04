@@ -85,3 +85,19 @@ html[data-theme="light"] .tut-btn{color:#84471b;background:rgba(244,162,58,.22);
 .tut-box video{display:block;width:100%;aspect-ratio:16/9;background:#000}
 .tut-foot{padding:.7rem 1.3rem .9rem;font-size:.72rem;color:rgba(237,213,179,.65)}
 @media (max-width:640px){.tut-modal{padding:.5rem}.tut-head h3{font-size:.82rem}}
+
+/* ---- Mode terang: baris hitung opname, stepper, chip, bar, footer ---- */
+html[data-theme="light"] .ga-count-row{background:rgba(255,255,255,.78);border:1px solid rgba(110,60,15,.18);box-shadow:0 1px 3px rgba(130,70,15,.08)}
+html[data-theme="light"] .ga-count-row.ga-diff-neg{border-color:rgba(225,29,72,.55);background:rgba(255,241,243,.85)}
+html[data-theme="light"] .ga-count-row.ga-diff-pos{border-color:rgba(217,119,6,.55);background:rgba(255,248,230,.88)}
+html[data-theme="light"] .ga-count-row.ga-done{border-color:rgba(5,150,105,.45);background:rgba(236,253,245,.82)}
+html[data-theme="light"] .ga-stepper button{background:#fff3e0;border:1.5px solid rgba(160,95,35,.42);color:#7c3f05}
+html[data-theme="light"] .ga-stepper button:active{background:#ffe2b8}
+html[data-theme="light"] .ga-stepper input{background:#fffdf9;border:1.5px solid rgba(160,95,35,.42);color:#2a1408}
+html[data-theme="light"] .ga-stepper input::placeholder{color:rgba(92,49,19,.5)}
+html[data-theme="light"] .ga-chip{background:#fff3e0;border:1px solid rgba(160,95,35,.4);color:#7c3f05}
+html[data-theme="light"] .ga-chip.on{background:#f4a23a;border-color:#d97d26;color:#2a1408}
+html[data-theme="light"] .ga-bar{background:rgba(110,60,15,.16)}
+html[data-theme="light"] .ga-bar>span{background:#d97d26}
+html[data-theme="light"] .ga-file-row{background:rgba(255,255,255,.75);border:1px solid rgba(110,60,15,.14)}
+html[data-theme="light"] .ga-sticky-foot{background:linear-gradient(to top,#fdf0dc 70%,transparent)}
