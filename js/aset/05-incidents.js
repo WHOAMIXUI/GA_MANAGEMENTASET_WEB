@@ -87,7 +87,7 @@ function incView(){syncKinds();const ga=isGA(),{L,f,brs}=incData();
  /* kartu dibuat dari daftar klasifikasi yang SAMA dengan chip/daftar (termasuk klasifikasi buatan GA), jadi angkanya selalu sinkron */
  const kinds=Object.keys(KIND).filter(k=>k!=='mtc'&&(!isHid(k)||AM.incidents.some(i=>i.kind===k)));
  const kIco=k=>k==='dmg_emp'?'fa-user-xmark':k==='lost'||KEFF[k]==='Lost'?'fa-magnifying-glass':'fa-wrench';
- const uk=k=>{const n=sq2(k);return ik(KIND[k][1],n+' unit',kIco(k),KIND[k][0],`${L.filter(i=>i.kind===k).length} laporan · ${share(n)}% dari semua`,share(n))};
+ const uk=k=>{const n=sq2(k),c=L.filter(i=>i.kind===k).length;return ik(KIND[k][1],c+' laporan',kIco(k),KIND[k][0],`${n} unit · ${share(n)}% dari semua unit`,share(n))};
  const kpis=kinds.map(uk).join('')
   +(ga?ik('Total Kerugian',rp(loss),'fa-money-bill-trend-up','rose',`dari ${units} unit dilaporkan`)+ik('Ganti Rugi Dibebankan',rp(comp),'fa-hand-holding-dollar','emerald',loss?`${Math.round(comp/loss*100)}% dari total kerugian`:'Belum ada kerugian'):'');
  const chip=(k,l,n,c)=>`<button type="button" onclick="AM.incTab('${k}')" class="inc-chip ${f===k?'on':''}"${c?` style="--c:${c}"`:''}>${c?'<i></i>':''}${esc(l)}<b>${n}</b></button>`;
