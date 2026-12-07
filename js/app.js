@@ -300,28 +300,35 @@
             const r = appState.requests[idx];
             if (!r) return Swal.fire('Info', 'Tiket tidak ditemukan.', 'info');
             const PR = { Low: 'Rendah', Medium: 'Sedang', High: 'Tinggi', Critical: 'Darurat' };
-            const items = r.items || [], MAXI = 8;
-            const lines = items.slice(0, MAXI).map((it, i) => {
-                const cost = Number(it.cost) > 0 ? ' - ' + formatRupiah(it.cost * (it.qty || 1)) : '';
-                const why = it.notes ? '\n   Alasan: ' + String(it.notes).slice(0, 90) : '';
-                return `${i + 1}. ${it.name || '-'} - ${it.qty || 1} ${it.unit || 'Unit'}${cost}${why}`;
-            });
-            if (items.length > MAXI) lines.push(`+${items.length - MAXI} item lainnya (lihat di aplikasi)`);
+            const items = r.items || [];
             const total = items.reduce((s, it) => s + (Number(it.cost) || 0) * (it.qty || 1), 0);
-            const msg = [
-                `*Pengajuan Aset - ${r.id}*`,
-                `Cabang: ${r.branch || '-'}`,
-                `Pemohon: ${ticketApplicant(r) || '-'}${r.division ? ' (' + r.division + ')' : ''}`,
-                `Tanggal: ${r.submissionDate || '-'}`,
-                `Prioritas: ${PR[r.urgency] || r.urgency || '-'}`,
-                `Status: ${(TSTAT[r.status] || {}).label || r.status || '-'}`,
-                '',
-                `*Rincian (${items.length} item)*`,
-                ...lines,
-                ...(total > 0 ? ['', `Total estimasi: ${formatRupiah(total)}`] : []),
-                '',
-                'Mohon ditindaklanjuti. Terima kasih. - Divisi GA'
-            ].join('\n');
+            /* Semua item dikirim (tanpa batas jumlah). Jika teks terlalu panjang untuk tautan wa.me,
+               alasan dipendekkan bertahap (90 -> 40 karakter -> dihilangkan) agar item tetap lengkap. */
+            const build = (noteMax) => {
+                const lines = items.map((it, i) => {
+                    const cost = Number(it.cost) > 0 ? ' - ' + formatRupiah(it.cost * (it.qty || 1)) : '';
+                    const why = (it.notes && noteMax > 0) ? '\n   Alasan: ' + String(it.notes).slice(0, noteMax) : '';
+                    return `${i + 1}. ${it.name || '-'} - ${it.qty || 1} ${it.unit || 'Unit'}${cost}${why}`;
+                });
+                return [
+                    `*Pengajuan Aset - ${r.id}*`,
+                    `Cabang: ${r.branch || '-'}`,
+                    `Pemohon: ${ticketApplicant(r) || '-'}${r.division ? ' (' + r.division + ')' : ''}`,
+                    `Tanggal: ${r.submissionDate || '-'}`,
+                    `Prioritas: ${PR[r.urgency] || r.urgency || '-'}`,
+                    `Status: ${(TSTAT[r.status] || {}).label || r.status || '-'}`,
+                    '',
+                    `*Rincian (${items.length} item)*`,
+                    ...lines,
+                    ...(total > 0 ? ['', `Total estimasi: ${formatRupiah(total)}`] : []),
+                    '',
+                    'Mohon ditindaklanjuti. Terima kasih. - Divisi GA'
+                ].join('\n');
+            };
+            const MAXURL = 7000; // batas aman panjang teks ter-encode untuk wa.me
+            let msg = build(90);
+            if (encodeURIComponent(msg).length > MAXURL) msg = build(40);
+            if (encodeURIComponent(msg).length > MAXURL) msg = build(0);
             window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank', 'noopener');
         }
 
