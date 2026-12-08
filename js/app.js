@@ -293,7 +293,7 @@
         function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
         /* Kirim ringkasan pengajuan lewat WhatsApp (khusus GA Manager). Penerima dipilih langsung di WhatsApp, sama seperti pengingat tagihan.
-           Catatan: tautan wa.me hanya membawa TEKS; foto bukti tidak ikut terkirim. */
+           Foto dikirim lewat menu Bagikan (Web Share API) bila perangkat mendukung; selain itu hanya teks. */
         function sendTicketWA(idx) {
             const u = getCurrentUser();
             if (!u || u.role !== 'General Affair Manager') return; // tombolnya juga hanya digambar untuk GA
@@ -329,7 +329,43 @@
             let msg = build(90);
             if (encodeURIComponent(msg).length > MAXURL) msg = build(40);
             if (encodeURIComponent(msg).length > MAXURL) msg = build(0);
-            window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+            const openText = () => window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+
+            /* Foto ikut terkirim: tautan wa.me tidak bisa membawa gambar, jadi memakai menu Bagikan bawaan HP/browser
+               (Web Share API) -> pilih WhatsApp -> pilih penerima. Foto diubah ke berkas secara sinkron
+               supaya izin klik tidak hilang. Jika perangkat tidak mendukung, kirim teks saja seperti biasa. */
+            const files = [];
+            items.forEach((it, i) => {
+                const m = /^data:(image\/[a-z+.-]+);base64,(.+)$/i.exec(it.photo || '');
+                if (!m || files.length >= 10) return;
+                try {
+                    const bin = atob(m[2]), arr = new Uint8Array(bin.length);
+                    for (let k = 0; k < bin.length; k++) arr[k] = bin.charCodeAt(k);
+                    const ext = m[1].split('/')[1].replace('jpeg', 'jpg').replace(/[^a-z0-9]/gi, '');
+                    const nm = String(it.name || 'foto').replace(/[^A-Za-z0-9 _-]/g, '').trim().slice(0, 30) || 'foto';
+                    files.push(new File([arr], `${i + 1}-${nm}.${ext}`, { type: m[1] }));
+                } catch (e) { /* foto rusak: lewati */ }
+            });
+            if (!files.length) return openText();
+
+            const CAPTION_MAX = 900; // WhatsApp memotong keterangan foto di sekitar 1000 karakter
+            const longText = msg.length > CAPTION_MAX;
+            const data = longText ? { files, title: `Pengajuan ${r.id}` } : { files, text: msg, title: `Pengajuan ${r.id}` };
+            if (!(navigator.share && navigator.canShare && navigator.canShare(data))) {
+                if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(msg).catch(() => {});
+                Swal.fire({ icon: 'info', title: 'Foto belum bisa dikirim dari perangkat ini',
+                    text: 'Browser ini tidak mendukung kirim foto ke WhatsApp. Teks akan dibuka di WhatsApp; foto bisa dilampirkan manual (buka tiket > foto > simpan).',
+                    confirmButtonText: 'Buka WhatsApp' }).then(() => openText());
+                return;
+            }
+            // Teks cadangan di clipboard: dipakai jika WhatsApp hanya menerima foto (teks panjang / banyak foto).
+            if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(msg).catch(() => {});
+            navigator.share(data).then(() => {
+                if (longText || files.length > 1) {
+                    Swal.fire({ toast: true, position: 'top', icon: 'info', timer: 6000, showConfirmButton: false,
+                        title: 'Jika teks tidak muncul di chat, tempel (Paste) - teks sudah disalin.' });
+                }
+            }).catch(err => { if (err && err.name !== 'AbortError') openText(); });
         }
 
         async function printRequest(idx) {
