@@ -662,9 +662,9 @@
             let items = [];
             document.querySelectorAll('.item-row').forEach(row => {
                 items.push({
-                    name: row.querySelector('.item-name').value, category: row.querySelector('.item-category').value,
+                    name: row.querySelector('.item-name').value.trim().toUpperCase(), category: row.querySelector('.item-category').value,
                     qty: parseInt(row.querySelector('.item-qty').value)||1, unit: row.querySelector('.item-unit').value||'Unit',
-                    cost: parseFloat(row.querySelector('.item-cost').value)||0, notes: row.querySelector('.item-notes').value||'',
+                    cost: parseFloat(row.querySelector('.item-cost').value)||0, notes: (row.querySelector('.item-notes').value||'').trim().toUpperCase(),
                     photo: row.querySelector('.item-photo-data').value||'', itemStatus: 'Menunggu'
                 });
             });
@@ -1189,9 +1189,9 @@
         function collectEditItems() {
             const out = [];
             document.querySelectorAll('.edit-item-row').forEach(r => out.push({
-                name: r.querySelector('.edit-item-name').value.trim(), category: r.querySelector('.edit-item-category').value,
+                name: r.querySelector('.edit-item-name').value.trim().toUpperCase(), category: r.querySelector('.edit-item-category').value,
                 qty: parseInt(r.querySelector('.edit-item-qty').value) || 1, unit: r.querySelector('.edit-item-unit').value || 'Unit',
-                cost: parseFloat(r.querySelector('.edit-item-cost').value) || 0, notes: r.querySelector('.edit-item-notes').value || '',
+                cost: parseFloat(r.querySelector('.edit-item-cost').value) || 0, notes: (r.querySelector('.edit-item-notes').value || '').trim().toUpperCase(),
                 photo: r.querySelector('.edit-item-photo').value || ''
             }));
             return out;
@@ -1287,12 +1287,12 @@
             let upd = []; 
             document.querySelectorAll('.edit-item-row').forEach(r => { 
                 upd.push({ 
-                    name: r.querySelector('.edit-item-name').value, 
+                    name: r.querySelector('.edit-item-name').value.trim().toUpperCase(), 
                     category: r.querySelector('.edit-item-category').value, 
                     qty: parseInt(r.querySelector('.edit-item-qty').value) || 1, 
                     unit: r.querySelector('.edit-item-unit').value || 'Unit', 
                     cost: parseFloat(r.querySelector('.edit-item-cost').value) || 0, 
-                    notes: r.querySelector('.edit-item-notes').value || '', 
+                    notes: (r.querySelector('.edit-item-notes').value || '').trim().toUpperCase(), 
                     photo: r.querySelector('.edit-item-photo').value || '', 
                     itemStatus: r.querySelector('.edit-item-status').value 
                 }); 
@@ -1436,3 +1436,25 @@
         }
         function formatRupiah(amount) { return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(amount); }
     
+
+
+/* Nama aset & alasan permintaan otomatis HURUF BESAR (saat mengetik + saat disimpan/dikirim). */
+(function () {
+    const SEL = '.item-name, .item-notes, .edit-item-name, .edit-item-notes';
+    if (!document.getElementById('capsStyle')) {
+        const st = document.createElement('style'); st.id = 'capsStyle';
+        st.textContent = SEL.split(',').map(x => x.trim()).join(', ') + ' { text-transform: uppercase; } ' +
+            SEL.split(',').map(x => x.trim() + '::placeholder').join(', ') + ' { text-transform: none; }';
+        document.head.appendChild(st);
+    }
+    document.addEventListener('input', function (e) {
+        const el = e.target;
+        if (!el || !el.matches || !el.matches(SEL)) return;
+        if (e.isComposing) return; // jangan ganggu keyboard IME
+        const up = el.value.toUpperCase();
+        if (el.value === up) return;
+        const a = el.selectionStart, b = el.selectionEnd;
+        el.value = up;
+        try { el.setSelectionRange(a, b); } catch (x) {}
+    }, true);
+})();
