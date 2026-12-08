@@ -336,7 +336,12 @@
                WhatsApp membuang teks bila foto dikirim banyak sekaligus. Keterangan WhatsApp maksimal ~1000 karakter,
                jadi teks panjang diringkas di keterangan sedangkan rincian lengkap tetap ada di gambar. */
             const hasPhoto = items.some(it => /^data:image\//i.test(it.photo || ''));
-            if (!hasPhoto) return openText();
+            if (!hasPhoto) {
+                const hasOther = items.some(it => it.photo);
+                if (hasOther) Swal.fire({ icon: 'info', title: 'Foto tidak terbaca', text: 'Foto pada tiket ini tidak dalam format yang bisa dikirim. Teks akan dibuka di WhatsApp.' }).then(() => openText());
+                else openText();
+                return;
+            }
 
             const loadImg = src => new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
             const wrap = (ctx, text, maxW) => {
@@ -421,27 +426,44 @@
                 `*${items.length} item* - rincian lengkap & foto ada di gambar.`, '',
                 'Mohon ditindaklanjuti. Terima kasih. - Divisi GA'].join('\n');
 
-            const fallbackText = (why) => {
-                if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(msg).catch(() => {});
-                Swal.fire({ icon: 'info', title: 'Foto belum bisa dikirim dari perangkat ini',
-                    text: why || 'Browser ini tidak mendukung kirim foto ke WhatsApp. Teks akan dibuka di WhatsApp.',
-                    confirmButtonText: 'Buka WhatsApp' }).then(() => openText());
+            // Cadangan bila menu Bagikan tidak tersedia (umumnya browser laptop): salin gambar ke clipboard,
+            // buka WhatsApp dengan teks, lalu gambar ditempel (Ctrl+V) di chat.
+            const copyImage = async (file) => {
+                const bmp = await createImageBitmap(file);
+                const cv = document.createElement('canvas'); cv.width = bmp.width; cv.height = bmp.height;
+                cv.getContext('2d').drawImage(bmp, 0, 0);
+                const png = await new Promise(res => cv.toBlob(res, 'image/png'));
+                await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+            };
+            const fallbackText = (why, file) => {
+                const canCopy = !!(file && navigator.clipboard && window.ClipboardItem);
+                Swal.fire({ icon: 'info', title: 'Foto tidak bisa dikirim otomatis',
+                    html: `<div style="text-align:left;font-size:13px;line-height:1.5">${esc(why || 'Browser ini tidak mendukung kirim foto langsung ke WhatsApp.')}<br><br>` +
+                          (canCopy ? '<b>Cara cepat:</b> tombol di bawah menyalin gambar pengajuan (rincian + foto) lalu membuka WhatsApp berisi teks. Di chat WhatsApp tekan <b>Ctrl+V</b> untuk menempel gambarnya.' : 'WhatsApp akan dibuka dengan teks saja.') + '</div>',
+                    confirmButtonText: canCopy ? 'Salin gambar & buka WhatsApp' : 'Buka WhatsApp',
+                    showDenyButton: canCopy, denyButtonText: 'Hanya teks', showCancelButton: true, cancelButtonText: 'Batal'
+                }).then(async res => {
+                    if (res.isConfirmed) { if (canCopy) { try { await copyImage(file); } catch (e) { /* tetap buka teks */ } } openText(); }
+                    else if (res.isDenied) openText();
+                });
             };
             Swal.fire({ toast: true, position: 'top', title: 'Menyiapkan gambar...', showConfirmButton: false, didOpen: () => Swal.showLoading() });
             buildCard().then(file => {
                 Swal.close();
                 if (!file) return fallbackText('Gagal membuat gambar.');
                 const data = { files: [file], text: caption, title: `Pengajuan ${r.id}` };
-                if (!(navigator.share && navigator.canShare && navigator.canShare(data))) return fallbackText();
+                if (!(navigator.share && navigator.canShare && navigator.canShare(data))) {
+                    return fallbackText(!navigator.share ? 'Browser ini belum mendukung menu Bagikan (Web Share).' : 'Perangkat ini tidak bisa membagikan gambar + teks sekaligus.', file);
+                }
                 const doShare = () => navigator.share(data).catch(err => {
                     if (!err || err.name === 'AbortError') return;
                     if (err.name === 'NotAllowedError') { // izin klik habis (mis. iPhone): minta satu ketukan lagi
                         Swal.fire({ icon: 'success', title: 'Siap dikirim', text: 'Gambar & teks sudah siap.',
                             confirmButtonText: '<i class="fa-brands fa-whatsapp"></i> Kirim ke WhatsApp' }).then(res => { if (res.isConfirmed) doShare(); });
-                    } else openText();
+                    } else fallbackText('Gagal membuka menu Bagikan (' + (err.name || 'error') + ').', file);
                 });
                 doShare();
-            }).catch(() => { Swal.close(); fallbackText('Gagal menyiapkan gambar.'); });
+            }).catch(e => { Swal.close(); fallbackText('Gagal menyiapkan gambar: ' + ((e && e.message) || e)); });
         }
 
         async function printRequest(idx) {
