@@ -348,9 +348,9 @@
             });
             if (!files.length) return openText();
 
-            const CAPTION_MAX = 900; // WhatsApp memotong keterangan foto di sekitar 1000 karakter
-            const longText = msg.length > CAPTION_MAX;
-            const data = longText ? { files, title: `Pengajuan ${r.id}` } : { files, text: msg, title: `Pengajuan ${r.id}` };
+            /* WhatsApp sering membuang teks jika dibagikan bersama foto (apalagi banyak foto / teks panjang).
+               Jadi dua langkah: (1) bagikan foto, (2) tombol "Kirim teks" membuka WhatsApp dengan teks lengkap. */
+            const data = { files, title: `Pengajuan ${r.id}` };
             if (!(navigator.share && navigator.canShare && navigator.canShare(data))) {
                 if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(msg).catch(() => {});
                 Swal.fire({ icon: 'info', title: 'Foto belum bisa dikirim dari perangkat ini',
@@ -358,13 +358,11 @@
                     confirmButtonText: 'Buka WhatsApp' }).then(() => openText());
                 return;
             }
-            // Teks cadangan di clipboard: dipakai jika WhatsApp hanya menerima foto (teks panjang / banyak foto).
-            if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(msg).catch(() => {});
             navigator.share(data).then(() => {
-                if (longText || files.length > 1) {
-                    Swal.fire({ toast: true, position: 'top', icon: 'info', timer: 6000, showConfirmButton: false,
-                        title: 'Jika teks tidak muncul di chat, tempel (Paste) - teks sudah disalin.' });
-                }
+                Swal.fire({ icon: 'success', title: `${files.length} foto dibagikan`,
+                    text: 'Sekarang kirim teks pengajuan ke chat yang sama.',
+                    confirmButtonText: '<i class="fa-brands fa-whatsapp"></i> Kirim teks', showCancelButton: true, cancelButtonText: 'Lewati'
+                }).then(res => { if (res.isConfirmed) openText(); });
             }).catch(err => { if (err && err.name !== 'AbortError') openText(); });
         }
 
