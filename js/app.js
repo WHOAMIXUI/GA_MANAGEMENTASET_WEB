@@ -331,39 +331,117 @@
             if (encodeURIComponent(msg).length > MAXURL) msg = build(0);
             const openText = () => window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank', 'noopener');
 
-            /* Foto ikut terkirim: tautan wa.me tidak bisa membawa gambar, jadi memakai menu Bagikan bawaan HP/browser
-               (Web Share API) -> pilih WhatsApp -> pilih penerima. Foto diubah ke berkas secara sinkron
-               supaya izin klik tidak hilang. Jika perangkat tidak mendukung, kirim teks saja seperti biasa. */
-            const files = [];
-            items.forEach((it, i) => {
-                const m = /^data:(image\/[a-z+.-]+);base64,(.+)$/i.exec(it.photo || '');
-                if (!m || files.length >= 10) return;
-                try {
-                    const bin = atob(m[2]), arr = new Uint8Array(bin.length);
-                    for (let k = 0; k < bin.length; k++) arr[k] = bin.charCodeAt(k);
-                    const ext = m[1].split('/')[1].replace('jpeg', 'jpg').replace(/[^a-z0-9]/gi, '');
-                    const nm = String(it.name || 'foto').replace(/[^A-Za-z0-9 _-]/g, '').trim().slice(0, 30) || 'foto';
-                    files.push(new File([arr], `${i + 1}-${nm}.${ext}`, { type: m[1] }));
-                } catch (e) { /* foto rusak: lewati */ }
-            });
-            if (!files.length) return openText();
+            /* Satu kali kirim (langsung): semua isi tiket (rincian + foto) dirangkai jadi SATU gambar kartu,
+               lalu dibagikan lewat menu Bagikan (Web Share API) bersama keterangan teks. Satu berkas saja karena
+               WhatsApp membuang teks bila foto dikirim banyak sekaligus. Keterangan WhatsApp maksimal ~1000 karakter,
+               jadi teks panjang diringkas di keterangan sedangkan rincian lengkap tetap ada di gambar. */
+            const hasPhoto = items.some(it => /^data:image\//i.test(it.photo || ''));
+            if (!hasPhoto) return openText();
 
-            /* WhatsApp sering membuang teks jika dibagikan bersama foto (apalagi banyak foto / teks panjang).
-               Jadi dua langkah: (1) bagikan foto, (2) tombol "Kirim teks" membuka WhatsApp dengan teks lengkap. */
-            const data = { files, title: `Pengajuan ${r.id}` };
-            if (!(navigator.share && navigator.canShare && navigator.canShare(data))) {
+            const loadImg = src => new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
+            const wrap = (ctx, text, maxW) => {
+                const out = []; let line = '';
+                String(text).split(/\s+/).filter(Boolean).forEach(w => {
+                    const t = line ? line + ' ' + w : w;
+                    if (ctx.measureText(t).width <= maxW) line = t; else { if (line) out.push(line); line = w; }
+                });
+                if (line) out.push(line);
+                return out.length ? out : [''];
+            };
+            const buildCard = async () => {
+                const W = 1080, P = 44, GAP = 24, CW = (W - 2 * P - GAP) / 2, CH = 380;
+                const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
+                const withPhoto = items.map((it, i) => ({ it, i })).filter(x => /^data:image\//i.test(x.it.photo || '')).slice(0, 12);
+                const imgs = await Promise.all(withPhoto.map(x => loadImg(x.it.photo)));
+                const m = document.createElement('canvas').getContext('2d');
+                const meta = [
+                    `Cabang: ${r.branch || '-'}`,
+                    `Pemohon: ${ticketApplicant(r) || '-'}${r.division ? ' (' + r.division + ')' : ''}`,
+                    `Tanggal: ${r.submissionDate || '-'}   |   Prioritas: ${PR[r.urgency] || r.urgency || '-'}   |   Status: ${(TSTAT[r.status] || {}).label || r.status || '-'}`
+                ];
+                // 1) ukur tinggi
+                const rows = [];
+                m.font = `bold 28px ${FONT}`;
+                items.forEach((it, i) => {
+                    const cost = Number(it.cost) > 0 ? ' - ' + formatRupiah(it.cost * (it.qty || 1)) : '';
+                    const head = wrap(m, `${i + 1}. ${it.name || '-'} - ${it.qty || 1} ${it.unit || 'Unit'}${cost}`, W - 2 * P);
+                    m.font = `24px ${FONT}`;
+                    const why = it.notes ? wrap(m, 'Alasan: ' + it.notes, W - 2 * P - 36) : [];
+                    m.font = `bold 28px ${FONT}`;
+                    rows.push({ head, why });
+                });
+                let H = 150 + meta.length * 40 + 30 + 60;
+                rows.forEach(r2 => { H += r2.head.length * 38 + r2.why.length * 32 + 14; });
+                if (total > 0) H += 56;
+                H += 30 + 70 + Math.ceil(withPhoto.length / 2) * (CH + 56) + 50;
+                // 2) gambar
+                const c = document.createElement('canvas'); c.width = W; c.height = H;
+                const g = c.getContext('2d');
+                g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);
+                g.fillStyle = '#e8892b'; g.fillRect(0, 0, W, 110);
+                g.fillStyle = '#ffffff'; g.font = `bold 40px ${FONT}`; g.textBaseline = 'alphabetic';
+                g.fillText(`PENGAJUAN ASET - ${r.id}`, P, 70);
+                let y = 160; g.fillStyle = '#3b2616'; g.font = `27px ${FONT}`;
+                meta.forEach(t => { g.fillText(t, P, y); y += 40; });
+                y += 20; g.fillStyle = '#e8892b'; g.fillRect(P, y, W - 2 * P, 3); y += 48;
+                g.fillStyle = '#3b2616'; g.font = `bold 30px ${FONT}`; g.fillText(`RINCIAN (${items.length} ITEM)`, P, y); y += 44;
+                rows.forEach(r2 => {
+                    g.fillStyle = '#3b2616'; g.font = `bold 28px ${FONT}`;
+                    r2.head.forEach(t => { g.fillText(t, P, y); y += 38; });
+                    g.fillStyle = '#7a6350'; g.font = `24px ${FONT}`;
+                    r2.why.forEach(t => { g.fillText(t, P + 36, y); y += 32; });
+                    y += 14;
+                });
+                if (total > 0) { g.fillStyle = '#3b2616'; g.font = `bold 28px ${FONT}`; g.fillText(`Total estimasi: ${formatRupiah(total)}`, P, y + 16); y += 56; }
+                y += 20; g.fillStyle = '#e8892b'; g.fillRect(P, y, W - 2 * P, 3); y += 52;
+                g.fillStyle = '#3b2616'; g.font = `bold 30px ${FONT}`; g.fillText('FOTO', P, y); y += 28;
+                withPhoto.forEach((x, k) => {
+                    const cx = P + (k % 2) * (CW + GAP), cy = y + Math.floor(k / 2) * (CH + 56);
+                    g.fillStyle = '#f3ece4'; g.fillRect(cx, cy, CW, CH);
+                    const im = imgs[k];
+                    if (im) { // isi penuh kotak (crop tengah)
+                        const sc = Math.max(CW / im.width, CH / im.height), sw = CW / sc, sh = CH / sc;
+                        g.drawImage(im, (im.width - sw) / 2, (im.height - sh) / 2, sw, sh, cx, cy, CW, CH);
+                    }
+                    g.fillStyle = '#3b2616'; g.font = `bold 23px ${FONT}`;
+                    let cap = `${x.i + 1}. ${x.it.name || ''}`;
+                    while (cap.length > 3 && g.measureText(cap).width > CW) cap = cap.slice(0, -2);
+                    g.fillText(cap, cx, cy + CH + 34);
+                });
+                g.fillStyle = '#7a6350'; g.font = `22px ${FONT}`; g.fillText('Divisi GA', P, H - 22);
+                const blob = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.88));
+                return blob ? new File([blob], `Pengajuan-${String(r.id).replace(/[^A-Za-z0-9-]/g, '')}.jpg`, { type: 'image/jpeg' }) : null;
+            };
+
+            const CAPTION_MAX = 950;
+            const caption = msg.length <= CAPTION_MAX ? msg : [
+                `*Pengajuan Aset - ${r.id}*`, `Cabang: ${r.branch || '-'}`,
+                `Pemohon: ${ticketApplicant(r) || '-'}${r.division ? ' (' + r.division + ')' : ''}`,
+                `Tanggal: ${r.submissionDate || '-'}`, `Prioritas: ${PR[r.urgency] || r.urgency || '-'}`,
+                `*${items.length} item* - rincian lengkap & foto ada di gambar.`, '',
+                'Mohon ditindaklanjuti. Terima kasih. - Divisi GA'].join('\n');
+
+            const fallbackText = (why) => {
                 if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(msg).catch(() => {});
                 Swal.fire({ icon: 'info', title: 'Foto belum bisa dikirim dari perangkat ini',
-                    text: 'Browser ini tidak mendukung kirim foto ke WhatsApp. Teks akan dibuka di WhatsApp; foto bisa dilampirkan manual (buka tiket > foto > simpan).',
+                    text: why || 'Browser ini tidak mendukung kirim foto ke WhatsApp. Teks akan dibuka di WhatsApp.',
                     confirmButtonText: 'Buka WhatsApp' }).then(() => openText());
-                return;
-            }
-            navigator.share(data).then(() => {
-                Swal.fire({ icon: 'success', title: `${files.length} foto dibagikan`,
-                    text: 'Sekarang kirim teks pengajuan ke chat yang sama.',
-                    confirmButtonText: '<i class="fa-brands fa-whatsapp"></i> Kirim teks', showCancelButton: true, cancelButtonText: 'Lewati'
-                }).then(res => { if (res.isConfirmed) openText(); });
-            }).catch(err => { if (err && err.name !== 'AbortError') openText(); });
+            };
+            Swal.fire({ toast: true, position: 'top', title: 'Menyiapkan gambar...', showConfirmButton: false, didOpen: () => Swal.showLoading() });
+            buildCard().then(file => {
+                Swal.close();
+                if (!file) return fallbackText('Gagal membuat gambar.');
+                const data = { files: [file], text: caption, title: `Pengajuan ${r.id}` };
+                if (!(navigator.share && navigator.canShare && navigator.canShare(data))) return fallbackText();
+                const doShare = () => navigator.share(data).catch(err => {
+                    if (!err || err.name === 'AbortError') return;
+                    if (err.name === 'NotAllowedError') { // izin klik habis (mis. iPhone): minta satu ketukan lagi
+                        Swal.fire({ icon: 'success', title: 'Siap dikirim', text: 'Gambar & teks sudah siap.',
+                            confirmButtonText: '<i class="fa-brands fa-whatsapp"></i> Kirim ke WhatsApp' }).then(res => { if (res.isConfirmed) doShare(); });
+                    } else openText();
+                });
+                doShare();
+            }).catch(() => { Swal.close(); fallbackText('Gagal menyiapkan gambar.'); });
         }
 
         async function printRequest(idx) {
