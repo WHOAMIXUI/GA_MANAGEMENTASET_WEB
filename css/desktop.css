@@ -275,6 +275,17 @@
   #requestsTableBody tr { transition: background .15s; }
   :root:not([data-theme="light"]) #requestsTableBody tr:hover { background: rgba(244,162,58,.08); }
   :root:not([data-theme="light"]) #requestsTableBody.divide-y > * { border-color: rgba(255,255,255,.06); }
+
+  /* ---------- baris tiket: batas per baris dibuat jelas ---------- */
+  #requestsTableBody tr > td { border-bottom: 1.5px solid rgba(244,162,58,.26); }
+  #requestsTableBody tr:last-child > td { border-bottom-color: transparent; }
+  #requestsTableBody tr > td:first-child { box-shadow: inset 4px 0 0 rgba(244,162,58,.55); }
+  #requestsTableBody tr:hover > td:first-child, #requestsTableBody tr.tk-is-new > td:first-child { box-shadow: inset 5px 0 0 #f4a23a; }
+  :root:not([data-theme="light"]) #requestsTableBody tr:nth-child(even) { background: rgba(255,255,255,.035); }
+  html[data-theme="light"] #requestsTableBody tr > td { border-bottom-color: rgba(167,93,34,.30); }
+  html[data-theme="light"] #requestsTableBody tr:nth-child(even) { background: rgba(167,93,34,.05); }
+  html[data-theme="light"] #requestsTableBody tr > td:first-child { box-shadow: inset 4px 0 0 rgba(224,123,12,.55); }
+  html[data-theme="light"] #requestsTableBody tr:hover > td:first-child, html[data-theme="light"] #requestsTableBody tr.tk-is-new > td:first-child { box-shadow: inset 5px 0 0 #e07b0c; }
   .tk-id { font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 700; font-size: .8rem; letter-spacing: .01em; }
   .tk-pill { padding: .28rem .75rem; font-size: .7rem; font-weight: 700; box-shadow: 0 0 12px -5px currentColor; }
   .tk-act, .tk-recv { border-radius: 8px; }
