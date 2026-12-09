@@ -265,6 +265,13 @@ html[data-theme="light"] #editUrgency { background: #ffe8f1; border-color: #c045
 html[data-theme="light"] .edit-item-row, html[data-theme="light"] .item-row {
   background: rgba(255,255,255,.80); border: 1.5px solid rgba(167,93,34,.30); border-left: 4px solid #f4a23a;
   box-shadow: 0 6px 16px -10px rgba(130,70,15,.40); }
+html[data-theme="light"] #editModalItemsContainer .edit-item-row {
+  background: #fffaf2; border: 1.5px solid #d98a2b; border-left: 6px solid #e07b0c;
+  box-shadow: 0 0 0 3px rgba(224,123,12,.08), 0 10px 20px -10px rgba(130,70,15,.5); }
+html[data-theme="light"] #editModalItemsContainer .edit-item-row:focus-within { box-shadow: 0 0 0 3px rgba(224,123,12,.28), 0 12px 24px -10px rgba(130,70,15,.55); }
+html[data-theme="light"] #editModalItemsContainer .edit-item-row > div:first-child { background: #ffeacb; border-bottom-color: #e3b377; }
+html[data-theme="light"] #editModalItemsContainer .edit-item-row > div:first-child > div:first-child > span.font-mono { background: #c4680a; color: #fff; }
+html[data-theme="light"] #editModalItemsContainer .edit-item-row > div:last-child { border-top-color: #e3b377; }
 html[data-theme="light"] #editApprovalModal label:not(.modern-button) { color: var(--ink-2); font-weight: 800; }
 html[data-theme="light"] #editApprovalModal label.lb-qty { color: #1d4ed8; }
 html[data-theme="light"] #editApprovalModal label.lb-cost { color: #047857; }

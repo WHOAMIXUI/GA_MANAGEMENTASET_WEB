@@ -225,6 +225,31 @@ tr.tk-is-new { box-shadow: inset 3px 0 0 #f4a23a; background: linear-gradient(90
 #editStatus { background: rgba(244,162,58,.15); border: 2px solid rgba(244,162,58,.80); color: #ffe0b0; font-weight: 800; }
 #editUrgency { background: rgba(244,114,182,.11); border-color: rgba(244,114,182,.65); color: #ffd6ea; }
 .edit-item-row, .item-row { border-left: 4px solid #f4a23a; }
+
+/* --- Kartu item di modal Edit & Approval: dibuat menonjol dari latar modal --- */
+#editModalItemsContainer { padding: .5rem .5rem .5rem .25rem; }
+#editModalItemsContainer .edit-item-row {
+  background: linear-gradient(180deg, rgba(255,255,255,.085), rgba(255,255,255,.03));
+  border: 1.5px solid rgba(244,162,58,.55);
+  border-left: 6px solid #f4a23a;
+  border-radius: 14px;
+  box-shadow: 0 0 0 3px rgba(244,162,58,.07), 0 10px 22px -8px rgba(0,0,0,.65);
+  transition: border-color .15s, box-shadow .15s;
+}
+#editModalItemsContainer .edit-item-row:focus-within {
+  border-color: #f4a23a;
+  box-shadow: 0 0 0 3px rgba(244,162,58,.28), 0 12px 26px -8px rgba(0,0,0,.7);
+}
+/* header kartu: nomor jadi lencana */
+#editModalItemsContainer .edit-item-row > div:first-child {
+  background: rgba(244,162,58,.10); margin: -1rem -1rem .25rem; padding: .6rem 1rem;
+  border-bottom: 1px solid rgba(244,162,58,.35); border-radius: 12px 8px 0 0;
+}
+#editModalItemsContainer .edit-item-row > div:first-child > div:first-child > span.font-mono {
+  background: #f4a23a; color: #1a0d05; border-radius: 8px; padding: .15rem .5rem; font-size: .75rem;
+}
+/* bagian foto dipisah jelas */
+#editModalItemsContainer .edit-item-row > div:last-child { border-top: 1px dashed rgba(244,162,58,.35); }
 .lb-qty, .lb-cost, .lb-stat { font-weight: 800; letter-spacing: .03em; }
 .lb-qty::before, .lb-cost::before, .lb-stat::before { content: ""; display: inline-block; width: .5rem; height: .5rem; border-radius: 50%; background: currentColor; margin-right: .4rem; vertical-align: .05em; }
 .lb-qty { color: #8ab8ff; } .lb-cost { color: #6ee7a0; } .lb-stat { color: #f4a23a; }
