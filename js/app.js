@@ -791,8 +791,44 @@
             const tb = document.getElementById('formTotalBox'); if (tb) tb.style.display = isGAUser() ? '' : 'none';
         }
 
+        /* Batas dokumen Firestore = 1 MiB. Foto disimpan sebagai teks base64 di dalam dokumen,
+           jadi ukurannya dicek dulu dan foto dikecilkan otomatis bila perlu. */
+        const MAX_DOC_BYTES = 900 * 1024;
+        function docBytes(o) { try { return new Blob([JSON.stringify(o)]).size; } catch (_) { return JSON.stringify(o).length; } }
+        function shrinkDataUrl(dataUrl, maxSide, quality) {
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.onload = () => {
+                    const k = Math.min(1, maxSide / Math.max(img.width, img.height));
+                    const c = document.createElement('canvas');
+                    c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+                    const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+                    ctx.drawImage(img, 0, 0, c.width, c.height);
+                    resolve(c.toDataURL('image/jpeg', quality));
+                };
+                img.onerror = () => resolve(dataUrl);
+                img.src = dataUrl;
+            });
+        }
+        async function fitRequestToLimit(p) {
+            if (docBytes(p) <= MAX_DOC_BYTES) return true;
+            const steps = [[1000, 0.6], [800, 0.5], [640, 0.45], [480, 0.4]];
+            for (const [side, q] of steps) {
+                for (const it of p.items) { if (it.photo) it.photo = await shrinkDataUrl(it.photo, side, q); }
+                if (docBytes(p) <= MAX_DOC_BYTES) return true;
+            }
+            return false;
+        }
+        function genRequestId() {
+            const t = Date.now().toString(36).toUpperCase().slice(-5);
+            const r = Math.random().toString(36).toUpperCase().slice(2, 4);
+            return `ARQ-${new Date().getFullYear()}-${t}${r}`;
+        }
+
         async function handleFormSubmit(e) {
             e.preventDefault();
+            const btn = e.submitter || document.querySelector('#newRequestForm button[type="submit"]');
+            if (btn && btn.disabled) return;
             let items = [];
             document.querySelectorAll('.item-row').forEach(row => {
                 items.push({
@@ -808,17 +844,39 @@
             const auditTrail = [{ actor: usr.name, role: usr.role, action: 'Membuat Pengajuan', timestamp: timeNow }];
 
             const p = { 
-                id: `ARQ-${new Date().getFullYear()}-${String(appState.requests.length+1).padStart(3,'0')}`, 
+                id: window.db ? genRequestId() : `ARQ-${new Date().getFullYear()}-${String(appState.requests.length+1).padStart(3,'0')}`, 
                 division: document.getElementById('formDivision').value, branch: document.getElementById('formBranch').value, 
                 submissionDate: document.getElementById('formSubmissionDate').value, urgency: document.getElementById('formUrgency').value, 
                 status: 'Menunggu', justification: '', gaNotes: '', items, audit: auditTrail
             };
 
-            if (window.db) { try { await window.fbDeps.addDoc(window.fbDeps.collection(window.db, "requests"), p); } catch(err){ console.error("[Firestore] gagal tambah request:", err.code, err.message); } } 
-            else { appState.requests.unshift(p); saveLocalState(); }
+            const setBusy = (on) => { if (btn) { btn.disabled = on; btn.style.opacity = on ? '.6' : ''; } };
+            setBusy(true);
+            let pendingOnly = false;
+            try {
+                if (!(await fitRequestToLimit(p))) {
+                    setBusy(false);
+                    return Swal.fire('Ukuran terlalu besar', 'Foto di pengajuan ini terlalu banyak/besar untuk disimpan. Hapus beberapa foto atau pecah menjadi 2 pengajuan, lalu kirim lagi.', 'warning');
+                }
+                if (window.db) {
+                    const sent = window.fbDeps.addDoc(window.fbDeps.collection(window.db, "requests"), p);
+                    // Saat koneksi buruk, addDoc menunggu server tanpa batas. Beri batas waktu agar staf tahu statusnya.
+                    const res = await Promise.race([sent.then(() => 'ok'), new Promise(r => setTimeout(() => r('timeout'), 20000))]);
+                    if (res === 'timeout') { pendingOnly = true; sent.catch(err => console.error('[Firestore] request tertunda gagal:', err.code, err.message)); }
+                } else { appState.requests.unshift(p); saveLocalState(); }
+            } catch (err) {
+                console.error("[Firestore] gagal tambah request:", err.code, err.message);
+                setBusy(false);
+                const msg = err.code === 'permission-denied' ? 'Akun Anda tidak punya izin membuat pengajuan untuk cabang ini. Hubungi GA Manager untuk memeriksa cabang di profil Anda.'
+                    : err.code === 'invalid-argument' ? 'Data pengajuan terlalu besar (kemungkinan karena foto). Kurangi foto lalu coba lagi.'
+                    : 'Pengajuan BELUM terkirim. Periksa koneksi internet lalu coba lagi.';
+                return Swal.fire('Gagal mengirim', msg + (err.code ? ` (kode: ${err.code})` : ''), 'error');
+            }
+            setBusy(false);
 
             launchSprinkles();
-            Swal.fire('Berhasil!', `Dokumen tersimpan aman.`, 'success');
+            if (pendingOnly) Swal.fire('Belum terkonfirmasi server', 'Koneksi lambat. Pengajuan tersimpan di perangkat dan akan terkirim otomatis begitu internet stabil. Jangan tutup aplikasi dulu dan jangan kirim ulang. Cek kembali di daftar tiket beberapa menit lagi.', 'info');
+            else Swal.fire('Berhasil!', `Pengajuan ${p.id} sudah terkirim ke GA.`, 'success');
             document.getElementById('newRequestForm').reset(); document.getElementById('formItemsContainer').innerHTML = ''; addFormItemRow();
             switchTab('list');
         }
