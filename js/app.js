@@ -1468,6 +1468,7 @@
             const req = appState.requests[idx]; if (!req) return;
             const usr = getCurrentUser();
             
+            const prev = { status: req.status, receivedAt: req.receivedAt, receivedBy: req.receivedBy, urgency: req.urgency, gaNotes: req.gaNotes, items: req.items, audit: (req.audit || []).slice() };
             const oldStatus = req.status;
             const newStatus = document.getElementById('editStatus').value;
             
@@ -1501,7 +1502,21 @@
             });
 
             if (window.db && req.docId) { 
-                try { await window.fbDeps.setDoc(window.fbDeps.doc(window.db, "requests", req.docId), req, { merge: true }); } catch(err){} 
+                const payload = { status: req.status, urgency: req.urgency, gaNotes: req.gaNotes || '', items: req.items, audit: req.audit };
+                if (req.receivedAt) payload.receivedAt = req.receivedAt;
+                if (req.receivedBy) payload.receivedBy = req.receivedBy;
+                try { await window.fbDeps.setDoc(window.fbDeps.doc(window.db, "requests", req.docId), payload, { merge: true }); }
+                catch (err) {
+                    console.error('[Simpan Edit] GAGAL:', err.code, err.message, err);
+                    Object.assign(req, prev); applyTableFilters(); updateMetrics();
+                    const code = (err && err.code) || 'unknown';
+                    let why = 'Kode error: ' + code;
+                    if (code === 'permission-denied') why = 'Akun ini tidak punya izin menulis (cek Firestore Rules).';
+                    else if (/exceeds the maximum|too large|size/i.test((err && err.message) || '')) why = 'Ukuran data terlalu besar (kemungkinan foto terlalu banyak/besar). Kurangi foto lalu coba lagi.';
+                    else if (/undefined/i.test((err && err.message) || '')) why = 'Ada kolom kosong (undefined) yang tidak diterima Firebase.';
+                    else if (code === 'unavailable') why = 'Koneksi ke server Firebase bermasalah.';
+                    return Swal.fire('Gagal Menyimpan', why + '<br><small style="opacity:.7">' + esc((err && err.message) || '') + '</small>', 'error');
+                }
             } else { 
                 saveLocalState(); 
             }
