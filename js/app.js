@@ -737,7 +737,7 @@
         }
         function removeFormItemRow(id) { if (document.querySelectorAll('.item-row').length > 1) document.getElementById(id).remove(); calculateLiveTotal(); }
         
-        function compressImage(file, maxSide = 1280, quality = 0.75) {
+        function compressImage(file, maxSide = 800, quality = 0.6) {
             return new Promise((resolve, reject) => {
                 const url = URL.createObjectURL(file);
                 const img = new Image();
@@ -1501,6 +1501,11 @@
                 action: actionText, timestamp: new Date().toLocaleString('id-ID')
             });
 
+            const __size = new Blob([JSON.stringify(req)]).size;
+            if (__size > 950000) {
+                Object.assign(req, prev); applyTableFilters(); updateMetrics();
+                return Swal.fire('Data Terlalu Besar', `Ukuran tiket ini ${Math.round(__size/1024)} KB, batas aman sekitar 950 KB. Hapus beberapa foto (tombol ✕ merah di samping foto) atau ganti dengan foto yang lebih kecil, lalu simpan lagi.`, 'warning');
+            }
             if (window.db && req.docId) { 
                 const payload = { status: req.status, urgency: req.urgency, gaNotes: req.gaNotes || '', items: req.items, audit: req.audit };
                 if (req.receivedAt) payload.receivedAt = req.receivedAt;
