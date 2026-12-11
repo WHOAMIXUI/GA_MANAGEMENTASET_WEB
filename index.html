@@ -45,6 +45,7 @@
     <link rel="stylesheet" href="css/sales.css">
     <link rel="stylesheet" href="css/features.css">
     <link rel="stylesheet" href="css/bills.css">
+    <link rel="stylesheet" href="css/schedule.css">
     <!-- Tampilan mobile (layar <= 767px): bottom navigation, kartu, bottom-sheet -->
     <link rel="stylesheet" href="css/mobile.css">
     <link rel="stylesheet" href="css/desktop.css">
@@ -88,6 +89,7 @@
                     <button onclick="switchTab('areg')" id="tab-areg" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all text-dobah-200/60 hover:bg-cocoa-900 hover:text-white"><i class="fa-solid fa-boxes-stacked w-4 text-center"></i> Registry Aset</button>
                     <button onclick="switchTab('amap')" id="tab-amap" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all text-dobah-200/60 hover:bg-cocoa-900 hover:text-white"><i class="fa-solid fa-map-location-dot w-4 text-center"></i> Pemetaan Cabang</button>
                     <button onclick="switchTab('amtc')" id="tab-amtc" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all text-dobah-200/60 hover:bg-cocoa-900 hover:text-white"><i class="fa-solid fa-screwdriver-wrench w-4 text-center"></i> Maintenance</button>
+                    <button onclick="switchTab('asch')" id="tab-asch" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all text-dobah-200/60 hover:bg-cocoa-900 hover:text-white"><i class="fa-solid fa-calendar-check w-4 text-center"></i> Schedule Maintenance</button>
                     <button onclick="switchTab('ainc')" id="tab-ainc" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all text-dobah-200/60 hover:bg-cocoa-900 hover:text-white"><i class="fa-solid fa-triangle-exclamation w-4 text-center"></i> Rusak &amp; Hilang</button>
                     <button onclick="switchTab('adep')" id="tab-adep" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all text-dobah-200/60 hover:bg-cocoa-900 hover:text-white"><i class="fa-solid fa-chart-line w-4 text-center"></i> Depresiasi &amp; Nilai Buku</button>
                     <button onclick="switchTab('aasg')" id="tab-aasg" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all text-dobah-200/60 hover:bg-cocoa-900 hover:text-white"><i class="fa-solid fa-right-left w-4 text-center"></i> Peminjaman Aset</button>
@@ -460,6 +462,7 @@
         <section id="view-areg" class="hidden space-y-6"></section>
         <section id="view-amap" class="hidden space-y-6"></section>
         <section id="view-amtc" class="hidden space-y-6"></section>
+        <section id="view-asch" class="hidden space-y-6"></section>
         <section id="view-ainc" class="hidden space-y-6"></section>
         <section id="view-adep" class="hidden space-y-6"></section>
         <section id="view-aasg" class="hidden space-y-6"></section>
@@ -828,6 +831,7 @@
     <script defer src="js/aset/19-bills.js"></script>
     <script defer src="js/aset/20-tasks.js"></script>
     <script defer src="js/aset/22-sales.js"></script>
+    <script defer src="js/aset/23-schedule.js"></script>
     <script defer src="js/pwa.js"></script>
     <script defer src="js/mobile.js"></script>
     <script defer src="js/desktop.js"></script>
