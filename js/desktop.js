@@ -50,11 +50,11 @@
       document.querySelectorAll('#tkFilterTop .tk-seg button').forEach(function (b) {
         var c = b.querySelector('.dk-cnt'); if (!c) return;
         var st = b.dataset.status || '';
-        c.textContent = all.filter(function (r) { return statusMatch(r.status, st); }).length;
+        c.textContent = (st === 'Draft') ? getMyDrafts().length : all.filter(function (r) { return statusMatch(r.status, st); }).length;
       });
       var st = (typeof appState !== 'undefined') ? appState : null;   /* appState = const di app.js, bukan properti window */
       var sub = $('dkTblSub'), f = (st && st.pagination && st.pagination.filteredData) || [];
-      if (sub) sub.innerHTML = 'Menampilkan <b>' + f.length + '</b> dari <b>' + all.length + '</b> tiket pengajuan';
+      if (sub) sub.innerHTML = (ticketStatusFilter === 'Draft') ? ('Menampilkan <b>' + f.length + '</b> draft milik Anda (belum dikirim)') : ('Menampilkan <b>' + f.length + '</b> dari <b>' + all.length + '</b> tiket pengajuan');
     } catch (e) { /* tampilan lain tetap jalan */ }
   }
   /* bungkus fungsi app.js (deklarasi global) agar angka ikut diperbarui; perilaku aslinya tidak diubah */

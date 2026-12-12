@@ -5,6 +5,7 @@
            - Data lama dikonversi otomatis: Pending->Menunggu, Approved->Approval Manager Ops, Completed->Diterima, Rejected->Ditolak. */
         const TICKET_FLOW = ['Menunggu', 'Approval Manager Ops', 'Approval Finance', 'Dikirim', 'Diterima'];
         const TSTAT = {
+            'Draft':                { label: 'Draft',                short: 'Draft',            cls: 'tk-draft',                                              icon: 'fa-solid fa-pen-to-square' },
             'Menunggu':             { label: 'Menunggu',             short: 'Menunggu',         cls: 'bg-amber-400/15 text-[#ffd65a] border-amber-400/30',    icon: 'fa-regular fa-clock' },
             'Approval Manager Ops': { label: 'Approval Manager Ops', short: 'Approval Ops',     cls: 'bg-sky-500/15 text-[#7cc1ff] border-sky-400/30',        icon: 'fa-solid fa-user-check' },
             'Approval Finance':     { label: 'Approval Finance',     short: 'Approval Finance', cls: 'bg-violet-500/15 text-violet-300 border-violet-400/30', icon: 'fa-solid fa-coins' },
@@ -819,6 +820,7 @@
             }
             return false;
         }
+        function localDateStr() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
         function genRequestId() {
             const t = Date.now().toString(36).toUpperCase().slice(-5);
             const r = Math.random().toString(36).toUpperCase().slice(2, 4);
@@ -829,6 +831,7 @@
             e.preventDefault();
             const btn = e.submitter || document.querySelector('#newRequestForm button[type="submit"]');
             if (btn && btn.disabled) return;
+            const asDraft = !!(btn && btn.dataset && btn.dataset.draft === '1');
             let items = [];
             document.querySelectorAll('.item-row').forEach(row => {
                 items.push({
@@ -840,15 +843,22 @@
             });
 
             const usr = getCurrentUser();
+            if (asDraft) {
+                // Draft boleh belum lengkap, tapi minimal cabang dan satu nama barang harus ada.
+                if (!document.getElementById('formBranch').value) return Swal.fire('Cabang belum dipilih', 'Pilih cabang dulu sebelum menyimpan draft.', 'info');
+                if (!items.some(i => i.name)) return Swal.fire('Belum ada barang', 'Isi minimal satu nama barang sebelum menyimpan draft.', 'info');
+                items = items.filter(i => i.name);
+            }
             const timeNow = new Date().toLocaleString('id-ID');
-            const auditTrail = [{ actor: usr.name, role: usr.role, action: 'Membuat Pengajuan', timestamp: timeNow }];
+            const auditTrail = [{ actor: usr.name, role: usr.role, action: asDraft ? 'Menyimpan Draft' : 'Membuat Pengajuan', timestamp: timeNow }];
 
             const p = { 
                 id: window.db ? genRequestId() : `ARQ-${new Date().getFullYear()}-${String(appState.requests.length+1).padStart(3,'0')}`, 
                 division: document.getElementById('formDivision').value, branch: document.getElementById('formBranch').value, 
-                submissionDate: document.getElementById('formSubmissionDate').value, urgency: document.getElementById('formUrgency').value, 
-                status: 'Menunggu', justification: '', gaNotes: '', items, audit: auditTrail
+                submissionDate: document.getElementById('formSubmissionDate').value || localDateStr(), urgency: document.getElementById('formUrgency').value, 
+                status: asDraft ? 'Draft' : 'Menunggu', justification: '', gaNotes: '', items, audit: auditTrail
             };
+            if (asDraft) p.ownerId = usr.id;
 
             const setBusy = (on) => { if (btn) { btn.disabled = on; btn.style.opacity = on ? '.6' : ''; } };
             setBusy(true);
@@ -874,16 +884,30 @@
             }
             setBusy(false);
 
-            launchSprinkles();
+            if (!asDraft) launchSprinkles();
             if (pendingOnly) Swal.fire('Belum terkonfirmasi server', 'Koneksi lambat. Pengajuan tersimpan di perangkat dan akan terkirim otomatis begitu internet stabil. Jangan tutup aplikasi dulu dan jangan kirim ulang. Cek kembali di daftar tiket beberapa menit lagi.', 'info');
+            else if (asDraft) Swal.fire('Draft tersimpan', `Draft ${p.id} belum dikirim ke GA. Buka tab Draft di Daftar & Status untuk melanjutkan atau mengirimnya.`, 'success');
             else Swal.fire('Berhasil!', `Pengajuan ${p.id} sudah terkirim ke GA.`, 'success');
             document.getElementById('newRequestForm').reset(); document.getElementById('formItemsContainer').innerHTML = ''; addFormItemRow();
             switchTab('list');
+            if (asDraft) setStatusTab('Draft');
         }
 
+        /* ---------- DRAFT ----------
+           Draft = tiket yang disimpan tapi BELUM dikirim ke GA. Hanya terlihat oleh pembuatnya,
+           tidak ikut hitungan ringkasan, notifikasi, laporan, dan tidak dianggap "BARU" oleh GA.
+           Pemilik draft dikenali dari ownerId (draft baru) atau nama pembuat di audit pertama. */
+        function isDraftReq(r) { return !!r && r.status === 'Draft'; }
+        function isMyDraft(r) {
+            const u = getCurrentUser(); if (!u || !isDraftReq(r)) return false;
+            if (r.ownerId) return r.ownerId === u.id;
+            return !!(r.audit && r.audit[0] && r.audit[0].actor === u.name);
+        }
+        function getMyDrafts() { return appState.requests.filter(isMyDraft); }
         function getAccessibleRequests() {
             const u = getCurrentUser(); if (!u) return [];
-            return (u.role === 'General Affair Manager' || u.branches.includes('ALL')) ? appState.requests : appState.requests.filter(r => u.branches.includes(r.branch));
+            const all = appState.requests.filter(r => !isDraftReq(r));
+            return (u.role === 'General Affair Manager' || u.branches.includes('ALL')) ? all : all.filter(r => u.branches.includes(r.branch));
         }
 
         function handleSort(key) {
@@ -937,7 +961,8 @@
             const d1 = (document.getElementById('filterDateFrom') || {}).value || '';
             const d2 = (document.getElementById('filterDateTo') || {}).value || '';
 
-            let filtered = getAccessibleRequests().filter(r => {
+            const baseList = (s === 'Draft') ? getMyDrafts() : getAccessibleRequests();
+            let filtered = baseList.filter(r => {
                 const hay = [r.id, ticketApplicant(r), r.division, r.branch, r.justification]
                     .concat((r.items || []).map(i => i.name)).join(' ').toLowerCase();
                 const tgl = r.submissionDate || '';
@@ -991,6 +1016,11 @@
                     : `<button type="button" onclick="printRequest(${actIdx})" class="tk-print" title="Cetak form pengajuan" aria-label="Cetak form pengajuan"><i class="fa-solid fa-print text-[13px]"></i></button>
                        <button type="button" onclick="openDetailModal(${actIdx})" class="tk-act">Detail</button>${canStaffEdit(req) ? `<button type="button" onclick="openStaffEditModal(${actIdx})" class="tk-act" title="Ajukan perubahan (perlu persetujuan GA)">Ubah</button>` : ''}${canReceive(req) ? `<button type="button" onclick="confirmReceived(${actIdx})" class="tk-recv" title="Konfirmasi barang sudah diterima"><i class="fa-solid fa-circle-check"></i> Terima</button>` : ''}`;
 
+                if (isDraftReq(req)) {
+                    btns = `<button type="button" onclick="openDraftEditModal(${actIdx})" class="tk-act">Lanjutkan</button>
+                       <button type="button" onclick="sendDraft(${actIdx})" class="tk-act" title="Kirim draft ini ke GA">Kirim</button>
+                       <button type="button" onclick="deleteRequest(${actIdx}, '${req.docId}')" class="tk-del" title="Hapus draft" aria-label="Hapus draft"><i class="fa-regular fa-trash-can text-[13px]"></i></button>`;
+                }
                 tbody.innerHTML += `
                     <tr class="transition-colors${(window.NR && NR.isNew(req)) ? ' tk-is-new' : ''}">
                         <td class="p-4 pl-6 whitespace-nowrap">
@@ -1186,7 +1216,9 @@
             const box = document.getElementById('detailFlow');
             if (box) {
                 const cur = TICKET_FLOW.indexOf(req.status);
-                box.innerHTML = req.status === 'Ditolak'
+                box.innerHTML = req.status === 'Draft'
+                    ? `<div class="tk-staff-banner"><i class="fa-solid fa-circle-info mr-2"></i>Ini masih <b>Draft</b> dan belum dikirim ke GA.</div>`
+                    : req.status === 'Ditolak'
                     ? `<div class="fl-rejected"><i class="fa-solid fa-xmark"></i><span>Pengajuan ditolak${req.gaNotes ? ' — ' + esc(req.gaNotes) : ''}</span></div>`
                     : `<ol class="fl">${TICKET_FLOW.map((k, i) => `<li class="fl-step ${i < cur ? 'is-done' : i === cur ? 'is-now' : ''}"><span class="fl-dot">${i < cur ? '<i class="fa-solid fa-check"></i>' : i + 1}</span><span class="fl-lbl">${esc(TSTAT[k].short)}</span></li>`).join('')}</ol>`;
             }
@@ -1360,12 +1392,13 @@
         }
         function setEditMode(mode) {
             editMode = mode;
-            const staff = mode === 'staff';
-            ['editStatusWrap', 'editNotesWrap'].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = staff ? 'none' : ''; });
+            const staff = mode === 'staff', draft = mode === 'draft';
+            ['editStatusWrap', 'editNotesWrap'].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = (staff || draft) ? 'none' : ''; });
             const bn = document.getElementById('editStaffBanner'); if (bn) bn.classList.toggle('hidden', !staff);
-            const bt = document.getElementById('editSubmitBtn'); if (bt) bt.textContent = staff ? 'Kirim Perubahan ke GA' : 'Simpan Perubahan';
-            const tt = document.getElementById('editModalTitle'); if (tt) tt.textContent = staff ? 'Ajukan Perubahan Pengajuan' : 'Edit & Approval Dokumen';
-            const m = document.getElementById('editApprovalModal'); if (m) m.classList.toggle('staff-edit-mode', staff);
+            const bt = document.getElementById('editSubmitBtn'); if (bt) bt.textContent = staff ? 'Kirim Perubahan ke GA' : draft ? 'Simpan Draft' : 'Simpan Perubahan';
+            const sd = document.getElementById('editSendDraftBtn'); if (sd) sd.classList.toggle('hidden', !draft);
+            const tt = document.getElementById('editModalTitle'); if (tt) tt.textContent = staff ? 'Ajukan Perubahan Pengajuan' : draft ? 'Lanjutkan Draft' : 'Edit & Approval Dokumen';
+            const m = document.getElementById('editApprovalModal'); if (m) m.classList.toggle('staff-edit-mode', staff || draft);
         }
         function openStaffEditModal(idx) {
             const r = appState.requests[idx]; if (!r) return;
@@ -1377,6 +1410,63 @@
             const c = document.getElementById('editModalItemsContainer'); c.innerHTML = '';
             (r.items && r.items.length ? r.items : [null]).forEach((it, i) => addEditModalItemCard(it, i + 1));
             openModal('editApprovalModal');
+        }
+        /* --- DRAFT: lanjutkan, simpan, dan kirim --- */
+        function openDraftEditModal(idx) {
+            const r = appState.requests[idx]; if (!r) return;
+            if (!isMyDraft(r)) return Swal.fire('Bukan draft Anda', 'Draft hanya bisa dibuka oleh pembuatnya.', 'info');
+            setEditMode('draft');
+            document.getElementById('editReqDocId').value = idx;
+            document.getElementById('editUrgency').value = r.urgency || 'Medium';
+            const c = document.getElementById('editModalItemsContainer'); c.innerHTML = '';
+            (r.items && r.items.length ? r.items : [null]).forEach((it, i) => addEditModalItemCard(it, i + 1));
+            openModal('editApprovalModal');
+        }
+        function sendDraft(idx) { return saveDraft(true, idx); }
+        async function saveDraft(send, idxArg) {
+            const idx = (typeof idxArg === 'number') ? idxArg : parseInt(document.getElementById('editReqDocId').value);
+            const req = appState.requests[idx]; if (!req) return;
+            if (!isMyDraft(req)) return Swal.fire('Bukan draft Anda', 'Draft hanya bisa dikirim oleh pembuatnya.', 'info');
+            const usr = getCurrentUser();
+            const fromModal = typeof idxArg !== 'number';
+            let items, urgency;
+            if (fromModal) {
+                items = collectEditItems().map(i => Object.assign(i, { itemStatus: 'Menunggu' }));
+                urgency = document.getElementById('editUrgency').value;
+            } else { items = (req.items || []).slice(); urgency = req.urgency; }
+            if (send) {
+                if (!items.length || items.some(i => !i.name)) return Swal.fire('Data belum lengkap', 'Semua baris barang harus punya nama sebelum dikirim ke GA.', 'warning');
+            } else {
+                items = items.filter(i => i.name);
+                if (!items.length) return Swal.fire('Belum ada barang', 'Isi minimal satu nama barang.', 'info');
+            }
+            if (send) {
+                const ok = await Swal.fire({ title: 'Kirim ke GA?', text: 'Setelah dikirim, tiket tidak lagi berstatus Draft dan akan diproses GA.', icon: 'question', showCancelButton: true, confirmButtonText: 'Ya, kirim', cancelButtonText: 'Batal' });
+                if (!ok.isConfirmed) return;
+            }
+            const probe = { items, urgency, branch: req.branch, division: req.division, audit: req.audit };
+            if (!(await fitRequestToLimit(probe))) return Swal.fire('Ukuran terlalu besar', 'Foto terlalu banyak/besar. Hapus beberapa foto lalu coba lagi.', 'warning');
+            items = probe.items;
+            const prev = { items: req.items, urgency: req.urgency, status: req.status, submissionDate: req.submissionDate, audit: (req.audit || []).slice() };
+            const when = new Date().toLocaleString('id-ID');
+            req.items = items; req.urgency = urgency;
+            if (send) {
+                req.status = 'Menunggu'; req.submissionDate = localDateStr();
+                req.audit = (req.audit || []).concat([{ actor: usr.name, role: usr.role, action: 'Mengirim Pengajuan (dari Draft)', timestamp: when }]);
+            }
+            const patch = { items: req.items, urgency: req.urgency, status: req.status, submissionDate: req.submissionDate, audit: req.audit };
+            if (window.db && req.docId) {
+                try { await window.fbDeps.setDoc(window.fbDeps.doc(window.db, 'requests', req.docId), patch, { merge: true }); }
+                catch (err) {
+                    Object.assign(req, prev); applyTableFilters(); updateMetrics();
+                    const msg = err && err.code === 'permission-denied' ? 'Akun Anda belum diizinkan oleh aturan database untuk mengubah draft. Hubungi pengelola sistem.' : 'Draft tidak tersimpan. Periksa koneksi lalu coba lagi.';
+                    return Swal.fire('Gagal', msg + (err && err.code ? ` (kode: ${err.code})` : ''), 'error');
+                }
+            } else { saveLocalState(); }
+            if (fromModal) closeModal('editApprovalModal');
+            if (send) { launchSprinkles(); setStatusTab(''); }
+            applyTableFilters(); updateMetrics();
+            Swal.fire(send ? 'Terkirim!' : 'Draft disimpan', send ? `Pengajuan ${req.id} sudah dikirim ke GA.` : 'Perubahan draft tersimpan.', 'success');
         }
         function collectEditItems() {
             const out = [];
@@ -1464,6 +1554,7 @@
         async function saveEditApproval(e) {
             e.preventDefault();
             if (editMode === 'staff') return saveStaffEditRequest();
+            if (editMode === 'draft') return saveDraft(false);
             const idx = parseInt(document.getElementById('editReqDocId').value); 
             const req = appState.requests[idx]; if (!req) return;
             const usr = getCurrentUser();
