@@ -173,7 +173,7 @@
       const nw = A.filter(a => inMonth(a.date, ym));
       heading(d, `3. Aset diperoleh bulan ini (${nw.length} baris, ${sq(nw)} unit)`); table(d, ['ID', 'Nama', 'Cabang', 'Qty', 'Tanggal', 'Total'], nw.slice(0, 60).map(a => [a.id, a.name, a.branch || '-', q(a), a.date, R(tot(a))]));
       if (nw.length > 60) para(d, `Menampilkan 60 dari ${nw.length} baris.`);
-      const rq = (appState.requests || []).filter(x => (!br || x.branch === br) && inMonth(x.submissionDate, ym)), rt = x => (x.items || []).reduce((s, i) => s + (Number(i.cost) || 0) * (parseInt(i.qty) || 1), 0), byS = {}; rq.forEach(x => { byS[x.status] = (byS[x.status] || 0) + 1; });
+      const rq = (appState.requests || []).filter(x => x.status !== 'Draft' && (!br || x.branch === br) && inMonth(x.submissionDate, ym)), rt = x => (x.items || []).reduce((s, i) => s + (Number(i.cost) || 0) * (parseInt(i.qty) || 1), 0), byS = {}; rq.forEach(x => { byS[x.status] = (byS[x.status] || 0) + 1; });
       heading(d, `4. Pengajuan barang bulan ini (${rq.length})`); table(d, ['Status', 'Jumlah'], Object.entries(byS).map(([k, v]) => [k, v]));
       table(d, ['Tiket', 'Tanggal', 'Cabang', 'Item', 'Status', 'Nilai'], rq.slice(0, 60).map(x => [x.id, x.submissionDate, x.branch, (x.items || []).length, x.status, R(rt(x))]));
       para(d, `Total nilai pengajuan bulan ini: ${R(rq.reduce((s, x) => s + rt(x), 0))}`);
