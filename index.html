@@ -283,6 +283,9 @@
                     <button type="button" onclick="resetForm()" class="modern-button bg-cocoa-800 hover:bg-cocoa-900 text-dobah-200 text-xs sm:text-sm px-5 py-3 border border-white/10">
                         <i class="fa-solid fa-eraser mr-2"></i>Reset Form
                     </button>
+                    <button type="submit" data-draft="1" formnovalidate class="modern-button bg-cocoa-800 hover:bg-cocoa-900 text-dobah-200 text-xs sm:text-sm px-5 py-3 border border-white/10" title="Simpan dulu tanpa mengirim ke GA">
+                        <i class="fa-solid fa-pen-to-square mr-2"></i>Simpan Draft
+                    </button>
                     <button type="submit" class="modern-button bg-dobah-400 hover:bg-dobah-500 text-slate-950 font-extrabold text-xs sm:text-sm px-7 py-3 shadow-lg shadow-dobah-950/50">
                         <i class="fa-solid fa-paper-plane mr-2"></i>Kirim Pengajuan
                     </button>
@@ -373,6 +376,7 @@
                     <button type="button" role="tab" data-status="Dikirim" onclick="setStatusTab('Dikirim')">Dikirim<span class="dk-cnt" aria-hidden="true"></span></button>
                     <button type="button" role="tab" data-status="Diterima" onclick="setStatusTab('Diterima')">Diterima<span class="dk-cnt" aria-hidden="true"></span></button>
                     <button type="button" role="tab" data-status="Ditolak" onclick="setStatusTab('Ditolak')">Ditolak<span class="dk-cnt" aria-hidden="true"></span></button>
+                    <button type="button" role="tab" data-status="Draft" onclick="setStatusTab('Draft')">Draft<span class="dk-cnt" aria-hidden="true"></span></button>
                 </div>
                 <button type="button" id="urgentChip" onclick="setStatusTab('')" class="hidden items-center gap-2 px-3 py-2 rounded-full bg-rose-500/20 border border-rose-400/40 text-rose-200 text-xs font-bold" title="Hapus filter darurat"><i class="fa-solid fa-triangle-exclamation"></i> Darurat/Tinggi <i class="fa-solid fa-xmark text-[10px]"></i></button>
                 <button type="button" id="nrMarkAll" onclick="NR.markAll()" class="nr-markall" style="display:none" title="Hapus tanda BARU dari semua tiket"><i class="fa-solid fa-check-double"></i><span>Tandai semua dilihat</span></button>
@@ -776,6 +780,7 @@
 
                 <div class="flex justify-end space-x-2 pt-3 border-t border-white/10">
                     <button type="button" onclick="closeModal('editApprovalModal')" class="modern-button bg-cocoa-800 hover:bg-cocoa-900 text-dobah-200 text-xs font-bold px-4 py-2 border border-white/10">Batal</button>
+                    <button type="button" id="editSendDraftBtn" onclick="saveDraft(true)" class="hidden modern-button bg-dobah-400 hover:bg-dobah-500 text-slate-950 font-bold text-xs px-5 py-2"><i class="fa-solid fa-paper-plane mr-1.5"></i>Kirim ke GA</button>
                     <button type="submit" id="editSubmitBtn" class="modern-button bg-dobah-400 hover:bg-dobah-500 text-slate-950 font-bold text-xs px-5 py-2">Simpan Perubahan</button>
                 </div>
             </form>
