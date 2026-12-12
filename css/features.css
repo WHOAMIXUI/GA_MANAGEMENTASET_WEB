@@ -101,3 +101,7 @@ html[data-theme="light"] .ga-bar{background:rgba(110,60,15,.16)}
 html[data-theme="light"] .ga-bar>span{background:#d97d26}
 html[data-theme="light"] .ga-file-row{background:rgba(255,255,255,.75);border:1px solid rgba(110,60,15,.14)}
 html[data-theme="light"] .ga-sticky-foot{background:linear-gradient(to top,#fdf0dc 70%,transparent)}
+
+/* Status Draft pada tiket */
+.tk-draft{background:rgba(138,122,106,.16);color:#8a7a6a;border-color:rgba(138,122,106,.38)}
+html:not([data-theme="light"]) .tk-draft{color:#d9c9b6}
