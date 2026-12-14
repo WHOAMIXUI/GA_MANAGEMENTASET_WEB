@@ -903,7 +903,9 @@
             if (r.ownerId) return r.ownerId === u.id;
             return !!(r.audit && r.audit[0] && r.audit[0].actor === u.name);
         }
-        function getMyDrafts() { return appState.requests.filter(isMyDraft); }
+        // GA melihat semua draft (termasuk tiket yang dikembalikan ke Draft); staf hanya draft miliknya.
+        function canHandleDraft(r) { const u = getCurrentUser(); return isDraftReq(r) && !!u && (u.role === 'General Affair Manager' || isMyDraft(r)); }
+        function getMyDrafts() { return appState.requests.filter(canHandleDraft); }
         function getAccessibleRequests() {
             const u = getCurrentUser(); if (!u) return [];
             const all = appState.requests.filter(r => !isDraftReq(r));
@@ -1414,7 +1416,7 @@
         /* --- DRAFT: lanjutkan, simpan, dan kirim --- */
         function openDraftEditModal(idx) {
             const r = appState.requests[idx]; if (!r) return;
-            if (!isMyDraft(r)) return Swal.fire('Bukan draft Anda', 'Draft hanya bisa dibuka oleh pembuatnya.', 'info');
+            if (!canHandleDraft(r)) return Swal.fire('Bukan draft Anda', 'Draft hanya bisa dibuka oleh pembuatnya atau GA Manager.', 'info');
             setEditMode('draft');
             document.getElementById('editReqDocId').value = idx;
             document.getElementById('editUrgency').value = r.urgency || 'Medium';
@@ -1426,7 +1428,7 @@
         async function saveDraft(send, idxArg) {
             const idx = (typeof idxArg === 'number') ? idxArg : parseInt(document.getElementById('editReqDocId').value);
             const req = appState.requests[idx]; if (!req) return;
-            if (!isMyDraft(req)) return Swal.fire('Bukan draft Anda', 'Draft hanya bisa dikirim oleh pembuatnya.', 'info');
+            if (!canHandleDraft(req)) return Swal.fire('Bukan draft Anda', 'Draft hanya bisa dikirim oleh pembuatnya atau GA Manager.', 'info');
             const usr = getCurrentUser();
             const fromModal = typeof idxArg !== 'number';
             let items, urgency;
